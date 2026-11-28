@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const app = express();
@@ -31,12 +32,13 @@ app.post("/webhook", (req, res) => {
         console.log("Messenger event received:", JSON.stringify(event));
       }
     }
+
     return res.status(200).send("EVENT_RECEIVED");
   }
 
   return res.sendStatus(404);
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Webhook server listening on port ${PORT}`);
+app.listen(PORT, () => {
+  console.log(`Webhook server running on port ${PORT}`);
 });
