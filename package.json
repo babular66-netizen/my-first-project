@@ -1,0 +1,12 @@
+{
+  "name": "messenger-webhook-starter",
+  "version": "1.0.0",
+  "description": "Facebook Messenger webhook server",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
