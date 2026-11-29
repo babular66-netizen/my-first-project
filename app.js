@@ -1,16 +1,51 @@
+
 const express = require("express");
+const path = require("path");
 
 const app = express();
-
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
 const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
 const GRAPH_API_VERSION = process.env.GRAPH_API_VERSION || "v23.0";
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const APP_PIN = process.env.APP_PIN || "1234";
 
 const TELEGRAM_USERNAME = "Koko_tun_biz";
 const TELEGRAM_HANDLE = `@${TELEGRAM_USERNAME}`;
 const TELEGRAM_LINK = `https://t.me/${TELEGRAM_USERNAME}`;
+
+// In-memory chat store (restart ဖြစ်ရင် အသစ်ပြန်စသည်)
+const conversations = new Map();
+
+function saveMessage({ platform, userId, userName, direction, text }) {
+  const key = `${platform}:${userId}`;
+  if (!conversations.has(key)) {
+    conversations.set(key, {
+      id: key,
+      platform,
+      userId,
+      userName: userName || `${platform.toUpperCase()} User (${userId})`,
+      lastMessage: "",
+      updatedAt: new Date().toISOString(),
+      messages: []
+    });
+  }
+
+  const convo = conversations.get(key);
+  if (userName) convo.userName = userName;
+
+  const item = {
+    direction, // "incoming" | "outgoing"
+    text,
+    time: new Date().toISOString()
+  };
+
+  convo.messages.push(item);
+  convo.lastMessage = text;
+  convo.updatedAt = item.time;
+}
 
 function getAutoReply(messageText = "") {
   const text = String(messageText).trim().toLowerCase();
@@ -85,12 +120,7 @@ function getAutoReply(messageText = "") {
   );
 }
 
-// Home page
-app.get("/", (req, res) => {
-  res.send("Messenger Auto Reply Bot is running!");
-});
-
-// Webhook verification
+// Messenger Webhook verification
 app.get("/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
   const token = req.query["hub.verify_token"];
@@ -100,14 +130,12 @@ app.get("/webhook", (req, res) => {
     console.log("WEBHOOK VERIFIED");
     return res.status(200).send(challenge);
   }
-
   return res.sendStatus(403);
 });
 
 // Receive Messenger messages
 app.post("/webhook", (req, res) => {
   const body = req.body;
-
   if (body.object !== "page") {
     return res.sendStatus(404);
   }
@@ -116,15 +144,16 @@ app.post("/webhook", (req, res) => {
 
   for (const entry of (body.entry || [])) {
     for (const event of (entry.messaging || [])) {
-      if (
-        event.message &&
-        !event.message.is_echo &&
-        event.message.text
-      ) {
+      if (event.message && !event.message.is_echo && event.message.text) {
         const senderId = event.sender.id;
         const message = event.message.text;
 
-        console.log("Message:", message);
+        saveMessage({
+          platform: "messenger",
+          userId: senderId,
+          direction: "incoming",
+          text: message
+        });
 
         sendReply(senderId, message).catch(console.error);
       }
@@ -132,44 +161,132 @@ app.post("/webhook", (req, res) => {
   }
 });
 
-// Automatic reply
-async function sendReply(senderId, message) {
+// Send Messenger message
+async function sendMessengerText(recipientId, text) {
   if (!PAGE_ACCESS_TOKEN) {
-    console.error("PAGE_ACCESS_TOKEN is missing");
-    return;
+    throw new Error("PAGE_ACCESS_TOKEN is missing");
   }
-
-  const reply = getAutoReply(message);
-
   const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`;
-
   const response = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      recipient: {
-        id: senderId
-      },
-      message: {
-        text: reply
-      }
+      recipient: { id: recipientId },
+      message: { text }
     })
   });
-
   const result = await response.json();
-
   if (!response.ok) {
-    console.error("Messenger API error:", result);
-  } else {
-    console.log("Reply sent successfully");
+    throw new Error(JSON.stringify(result));
   }
+  return result;
 }
 
-// Start server
-const PORT = process.env.PORT || 10000;
+async function sendReply(senderId, message) {
+  const reply = getAutoReply(message);
+  await sendMessengerText(senderId, reply);
+  saveMessage({
+    platform: "messenger",
+    userId: senderId,
+    direction: "outgoing",
+    text: reply
+  });
+}
 
+// Telegram Bot Webhook
+app.post("/tg-webhook", async (req, res) => {
+  res.sendStatus(200);
+  const msg = req.body?.message;
+  if (!msg || !msg.text) return;
+
+  const chatId = msg.chat.id;
+  const fullName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" ") || msg.from?.username || `TG ${chatId}`;
+  const text = msg.text;
+
+  saveMessage({
+    platform: "telegram",
+    userId: String(chatId),
+    userName: fullName,
+    direction: "incoming",
+    text
+  });
+
+  if (TELEGRAM_BOT_TOKEN) {
+    const reply = getAutoReply(text);
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: reply })
+    }).catch(console.error);
+
+    saveMessage({
+      platform: "telegram",
+      userId: String(chatId),
+      userName: fullName,
+      direction: "outgoing",
+      text: reply
+    });
+  }
+});
+
+// Auth check middleware for App APIs
+function checkPin(req, res, next) {
+  const pin = req.headers["x-app-pin"];
+  if (pin !== APP_PIN) {
+    return res.status(401).json({ error: "Invalid PIN" });
+  }
+  next();
+}
+
+// Get all conversations
+app.get("/api/chats", checkPin, (req, res) => {
+  const list = Array.from(conversations.values()).sort(
+    (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)
+  );
+  res.json({ chats: list });
+});
+
+// Send reply from App to Messenger or Telegram
+app.post("/api/send", checkPin, async (req, res) => {
+  const { platform, userId, text } = req.body;
+  if (!platform || !userId || !text) {
+    return res.status(400).json({ error: "Missing fields" });
+  }
+
+  try {
+    if (platform === "messenger") {
+      await sendMessengerText(userId, text);
+    } else if (platform === "telegram") {
+      if (!TELEGRAM_BOT_TOKEN) {
+        return res.status(400).json({ error: "TELEGRAM_BOT_TOKEN is missing" });
+      }
+      const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: userId, text })
+      });
+      const tgData = await tgRes.json();
+      if (!tgData.ok) throw new Error(JSON.stringify(tgData));
+    } else {
+      return res.status(400).json({ error: "Unsupported platform" });
+    }
+
+    saveMessage({
+      platform,
+      userId: String(userId),
+      direction: "outgoing",
+      text
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("App send error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+const PORT = process.env.PORT || 10000;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Bot running on port ${PORT}`);
 });
+
