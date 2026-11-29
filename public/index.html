@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MRM Inbox</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; }
+    .lock-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 12px; padding: 20px; }
+    .lock-screen input { padding: 12px 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 16px; width: 240px; text-align: center; }
+    .lock-screen button { padding: 12px 24px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .app { display: none; flex-direction: column; height: 100vh; }
+    header { background: #1e293b; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; }
+    .tabs { display: flex; gap: 8px; }
+    .tab { padding: 6px 12px; border-radius: 999px; border: none; background: #334155; color: #e2e8f0; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #2563eb; color: #fff; font-weight: 600; }
+    .main { flex: 1; display: flex; overflow: hidden; }
+    .chat-list { width: 100%; max-width: 360px; background: #111827; overflow-y: auto; border-right: 1px solid #1f2937; }
+    .chat-item { padding: 14px 16px; border-bottom: 1px solid #1f2937; cursor: pointer; }
+    .chat-item:hover, .chat-item.active { background: #1e293b; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
+    .badge.messenger { background: #1d4ed8; color: #dbeafe; }
+    .badge.telegram { background: #0369a1; color: #e0f2fe; }
+    .preview { font-size: 13px; color: #94a3b8; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-view { flex: 1; display: none; flex-direction: column; background: #0b1120; }
+    .chat-view.open { display: flex; }
+    .chat-header { padding: 12px 16px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; font-size: 14px; line-height: 1.45; }
+    .msg.incoming { align-self: flex-start; background: #1e293b; color: #f1f5f9; }
+    .msg.outgoing { align-self: flex-end; background: #2563eb; color: #fff; }
+    .composer { display: flex; gap: 8px; padding: 10px 12px; background: #1e293b; border-top: 1px solid #334155; }
+    .composer input { flex: 1; padding: 10px 14px; border-radius: 999px; border: 1px solid #475569; background: #0f172a; color: #fff; }
+    .composer button { padding: 10px 18px; border-radius: 999px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    @media (max-width: 700px) {
+      .chat-list.hidden-mobile { display: none; }
+      .back-btn { display: inline-block !important; margin-right: 8px; background: none; border: none; color: #fff; font-size: 18px; }
+    }
+    .back-btn { display: none; }
+  </style>
+</head>
+<body>
+  <div class="lock-screen" id="lockScreen">
+    <h2>MRM Inbox App</h2>
+    <input type="password" id="pinInput" placeholder="Enter PIN" />
+    <button onclick="unlock()">Unlock</button>
+  </div>
+
+  <div class="app" id="appScreen">
+    <header>
+      <strong>MRM Inbox</strong>
+      <div class="tabs">
+        <button class="tab active" onclick="setFilter('all', this)">All</button>
+        <button class="tab" onclick="setFilter('messenger', this)">Messenger</button>
+        <button class="tab" onclick="setFilter('telegram', this)">Telegram</button>
+      </div>
+    </header>
+    <div class="main">
+      <div class="chat-list" id="chatList"></div>
+      <div class="chat-view" id="chatView">
+        <div class="chat-header">
+          <div>
+            <button class="back-btn" onclick="backToList()">←</button>
+            <strong id="activeTitle"></strong>
+          </div>
+          <a href="https://t.me/Koko_tun_biz" target="_blank" style="color:#38bdf8;font-size:13px;text-decoration:none;">@Koko_tun_biz</a>
+        </div>
+        <div class="messages" id="messagesBox"></div>
+        <div class="composer">
+          <input type="text" id="replyInput" placeholder="စာရိုက်ပို့ရန်..." onkeydown="if(event.key==='Enter') sendReply()" />
+          <button onclick="sendReply()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let PIN = "";
+    let filter = "all";
+    let chats = [];
+    let activeId = null;
+
+    function unlock() {
+      PIN = document.getElementById("pinInput").value.trim();
+      if (!PIN) return;
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("appScreen").style.display = "flex";
+      loadChats();
+      setInterval(loadChats, 4000);
+    }
+
+    function setFilter(nextFilter, el) {
+      filter = nextFilter;
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      renderList();
+    }
+
+    async function loadChats() {
+      const res = await fetch("/api/chats", { headers: { "x-app-pin": PIN } });
+      if (res.status === 401) {
+        alert("PIN မှားနေပါတယ်");
+        location.reload();
+        return;
+      }
+      const data = await res.json();
+      chats = data.chats || [];
+      renderList();
+      if (activeId) renderMessages();
+    }
+
+    function renderList() {
+      const listEl = document.getElementById("chatList");
+      const filtered = chats.filter(c => filter === "all" || c.platform === filter);
+      listEl.innerHTML = filtered.map(c => `
+        <div class="chat-item ${c.id === activeId ? "active" : ""}" onclick="openChat('${c.id}')">
+          <div>
+            <strong>${escapeHtml(c.userName)}</strong>
+            <span class="badge ${c.platform}">${c.platform}</span>
+          </div>
+          <div class="preview">${escapeHtml(c.lastMessage || "")}</div>
+        </div>
+      `).join("") || `<div style="padding:20px;color:#94a3b8;">စာများ မရှိသေးပါ။</div>`;
+    }
+
+    function openChat(id) {
+      activeId = id;
+      document.getElementById("chatView").classList.add("open");
+      if (window.innerWidth <= 700) {
+        document.getElementById("chatList").classList.add("hidden-mobile");
+      }
+      renderList();
+      renderMessages();
+    }
+
+    function backToList() {
+      activeId = null;
+      document.getElementById("chatView").classList.remove("open");
+      document.getElementById("chatList").classList.remove("hidden-mobile");
+    }
+
+    function renderMessages() {
+      const chat = chats.find(c => c.id === activeId);
+      if (!chat) return;
+      document.getElementById("activeTitle").textContent = `${chat.userName} (${chat.platform})`;
+      const box = document.getElementById("messagesBox");
+      box.innerHTML = (chat.messages || []).map(m => `
+        <div class="msg ${m.direction}">${escapeHtml(m.text)}</div>
+      `).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendReply() {
+      const input = document.getElementById("replyInput");
+      const text = input.value.trim();
+      const chat = chats.find(c => c.id === activeId);
+      if (!text || !chat) return;
+      input.value = "";
+      await fetch("/api/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-app-pin": PIN },
+        body: JSON.stringify({ platform: chat.platform, userId: chat.userId, text })
+      });
+      await loadChats();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+  </script>
+</body>
+</html>
