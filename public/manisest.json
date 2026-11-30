@@ -1,15 +1,16 @@
 {
-  "name": "MRM Inbox (Messenger & Telegram)",
-  "short_name": "MRM Inbox",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#111827",
-  "theme_color": "#2563eb",
-  "icons": [
-    {
-      "src": "https://cdn-icons-png.flaticon.com/512/5968/5968764.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
+  "appId": "com.mrm.inbox",
+  "appName": "MRM Inbox",
+  "webDir": "public",
+  "server": {
+    "url": "https://my-first-project-wzdb.onrender.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "my-first-project-wzdb.onrender.com",
+      "*.onrender.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
 }
