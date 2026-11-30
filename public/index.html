@@ -479,12 +479,19 @@
           Boolean(cap?.isNative) ||
           platformName === "android" ||
           platformName === "ios";
-        const PushNotifications =
+
+        let PushNotifications =
           cap?.Plugins?.PushNotifications || window.PushNotifications || null;
 
+        if (!PushNotifications && cap && typeof cap.registerPlugin === "function") {
+          try {
+            PushNotifications = cap.registerPlugin("PushNotifications");
+          } catch {}
+        }
+
         if (!cap || !isNative) {
-          if (attempt < 8) {
-            setPushDebugStatus(`Waiting bridge (${attempt}/8)...`);
+          if (attempt < 10) {
+            setPushDebugStatus(`Waiting bridge (${attempt}/10)...`);
             setTimeout(() => registerCapacitorPush(attempt + 1), 600);
             return;
           }
@@ -492,9 +499,9 @@
           return;
         }
 
-        if (!PushNotifications) {
-          if (attempt < 8) {
-            setPushDebugStatus(`Waiting Push plugin (${attempt}/8)...`);
+        if (!PushNotifications || typeof PushNotifications.requestPermissions !== "function") {
+          if (attempt < 10) {
+            setPushDebugStatus(`Waiting Push plugin (${attempt}/10)...`);
             setTimeout(() => registerCapacitorPush(attempt + 1), 600);
             return;
           }
@@ -509,7 +516,9 @@
           return;
         }
 
-        await PushNotifications.removeAllListeners();
+        if (typeof PushNotifications.removeAllListeners === "function") {
+          await PushNotifications.removeAllListeners();
+        }
 
         PushNotifications.addListener("registrationError", (err) => {
           setPushDebugStatus("Reg error: " + JSON.stringify(err));
