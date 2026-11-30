@@ -93,14 +93,17 @@ function base64UrlEncode(input) {
     .replace(/\//g, "_");
 }
 
-let cachedFcmToken = null;
+let cachedFcmAuth = null;
 let cachedFcmExpiry = 0;
 
 async function getFcmAccessToken() {
-  if (!FIREBASE_SERVICE_ACCOUNT_JSON) return null;
+  if (!FIREBASE_SERVICE_ACCOUNT_JSON) {
+    console.log("FCM Warning: FIREBASE_SERVICE_ACCOUNT_JSON is missing");
+    return null;
+  }
   const now = Math.floor(Date.now() / 1000);
-  if (cachedFcmToken && now < cachedFcmExpiry - 60) {
-    return cachedFcmToken;
+  if (cachedFcmAuth && now < cachedFcmExpiry - 60) {
+    return cachedFcmAuth;
   }
 
   const sa = JSON.parse(FIREBASE_SERVICE_ACCOUNT_JSON);
@@ -135,19 +138,23 @@ async function getFcmAccessToken() {
     throw new Error("FCM token error: " + JSON.stringify(tokenJson));
   }
 
-  cachedFcmToken = tokenJson.access_token;
+  cachedFcmAuth = {
+    accessToken: tokenJson.access_token,
+    projectId: sa.project_id,
+  };
   cachedFcmExpiry = now + (tokenJson.expires_in || 3600);
-  return { accessToken: cachedFcmToken, projectId: sa.project_id };
+  return cachedFcmAuth;
 }
 
 async function sendPushToAllDevices({ title, body, data = {} }) {
   try {
     if (!FIREBASE_SERVICE_ACCOUNT_JSON) return;
     const tokensRes = await pool.query(`SELECT token FROM device_tokens;`);
+    console.log(`Sending push to ${tokensRes.rows.length} device(s)...`);
     if (!tokensRes.rows.length) return;
 
     const auth = await getFcmAccessToken();
-    if (!auth) return;
+    if (!auth || !auth.projectId || !auth.accessToken) return;
 
     const url = `https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`;
     const stringData = Object.fromEntries(
@@ -170,7 +177,6 @@ async function sendPushToAllDevices({ title, body, data = {} }) {
               priority: "high",
               notification: {
                 sound: "default",
-                channel_id: "mrm_inbox_messages",
               },
             },
           },
@@ -179,11 +185,15 @@ async function sendPushToAllDevices({ title, body, data = {} }) {
 
       if (!fcmRes.ok) {
         const errText = await fcmRes.text();
-        if (errText.includes("UNREGISTERED") || errText.includes("registration-token-not-registered")) {
+        console.error("FCM send failed:", errText);
+        if (
+          errText.includes("UNREGISTERED") ||
+          errText.includes("registration-token-not-registered")
+        ) {
           await pool.query(`DELETE FROM device_tokens WHERE token = $1;`, [row.token]);
-        } else {
-          console.error("FCM send error:", errText);
         }
+      } else {
+        console.log("FCM push sent successfully!");
       }
     }
   } catch (err) {
