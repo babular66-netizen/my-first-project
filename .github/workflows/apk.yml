@@ -1,4 +1,4 @@
-Name: MRM Inbox APK
+name: MRM Inbox APK
 
 on:
   workflow_dispatch:
