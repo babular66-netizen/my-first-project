@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MRM Inbox</title>
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="manifest" href="https://my-first-project-wzdb.onrender.com/manifest.json" />
   <meta name="theme-color" content="#2563eb" />
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -149,6 +149,15 @@
   </div>
 
   <script>
+    const SERVER_URL = "https://my-first-project-wzdb.onrender.com";
+    const API_BASE = window.location.protocol.startsWith("http") && window.location.host
+      ? ""
+      : SERVER_URL;
+
+    function apiUrl(path) {
+      return `${API_BASE}${path}`;
+    }
+
     let PIN = "";
     let filter = "all";
     let chats = [];
@@ -304,7 +313,7 @@
 
     async function loadChats() {
       try {
-        const res = await fetch("/api/chats", { headers: { "x-app-pin": PIN } });
+        const res = await fetch(apiUrl("/api/chats"), { headers: { "x-app-pin": PIN } });
         if (res.status === 401) {
           alert("PIN မှားနေပါတယ်");
           location.reload();
@@ -401,7 +410,7 @@
       btn.disabled = true;
       input.value = "";
       try {
-        await fetch("/api/send", {
+        await fetch(apiUrl("/api/send"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-app-pin": PIN },
           body: JSON.stringify({ platform: chat.platform, userId: chat.userId, text })
@@ -430,7 +439,7 @@
       checkServerStatus();
 
       try {
-        const res = await fetch("/api/settings", { headers: { "x-app-pin": PIN } });
+        const res = await fetch(apiUrl("/api/settings"), { headers: { "x-app-pin": PIN } });
         if (res.ok) {
           const data = await res.json();
           document.getElementById("autoReplyToggle").checked = Boolean(data.autoReplyEnabled);
@@ -456,7 +465,7 @@
       if (notifSound) requestNotifPermission();
 
       try {
-        await fetch("/api/settings", {
+        await fetch(apiUrl("/api/settings"), {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-app-pin": PIN },
           body: JSON.stringify({
@@ -531,7 +540,7 @@
           }
           setPushDebugStatus("Sending token...");
           try {
-            const res = await fetch("/api/register-device", {
+            const res = await fetch(apiUrl("/api/register-device"), {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-app-pin": PIN },
               body: JSON.stringify({
@@ -567,9 +576,10 @@
       const el = document.getElementById("serverStatusText");
       el.textContent = "စစ်ဆေးနေသည်...";
       try {
-        const res = await fetch("/api/chats", { headers: { "x-app-pin": PIN } });
+        const res = await fetch(apiUrl("/api/chats"), { headers: { "x-app-pin": PIN } });
+        const hostLabel = window.location.host || "my-first-project-wzdb.onrender.com";
         if (res.ok) {
-          el.textContent = "Online (" + window.location.host + ")";
+          el.textContent = "Online (" + hostLabel + ")";
         } else if (res.status === 401) {
           el.textContent = "Connected (PIN verification required)";
         } else {
