@@ -288,6 +288,7 @@
       document.getElementById("lockScreen").style.display = "none";
       document.getElementById("appScreen").style.display = "flex";
       requestNotifPermission();
+      registerCapacitorPush();
       loadChats();
       setInterval(loadChats, 4000);
     }
@@ -417,7 +418,7 @@
       return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     }
 
-    function openSettings() {
+    async function openSettings() {
       const s = getLocalSettings();
       document.getElementById("autoReplyToggle").checked = !!s.autoReply;
       document.getElementById("notifSoundToggle").checked = !!s.notifSound;
@@ -425,20 +426,82 @@
       updateNotifPermLabel();
       document.getElementById("settingsModal").classList.add("open");
       checkServerStatus();
+
+      try {
+        const res = await fetch("/api/settings", { headers: { "x-app-pin": PIN } });
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById("autoReplyToggle").checked = Boolean(data.autoReplyEnabled);
+          document.getElementById("autoReplyText").value = data.customReplyText || "";
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+            autoReply: Boolean(data.autoReplyEnabled),
+            notifSound: s.notifSound,
+            replyText: data.customReplyText || ""
+          }));
+        }
+      } catch {}
     }
 
     function closeSettings() {
       document.getElementById("settingsModal").classList.remove("open");
     }
 
-    function saveSettings() {
+    async function saveSettings() {
       const autoReply = document.getElementById("autoReplyToggle").checked;
       const notifSound = document.getElementById("notifSoundToggle").checked;
       const replyText = document.getElementById("autoReplyText").value;
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({ autoReply, notifSound, replyText }));
       if (notifSound) requestNotifPermission();
+
+      try {
+        await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-app-pin": PIN },
+          body: JSON.stringify({
+            autoReplyEnabled: autoReply,
+            customReplyText: replyText
+          })
+        });
+      } catch {}
+
       closeSettings();
       alert("Settings သိမ်းဆည်းပြီးပါပြီ။");
+    }
+
+    async function registerCapacitorPush() {
+      try {
+        const cap = window.Capacitor;
+        const PushNotifications = cap?.Plugins?.PushNotifications;
+        if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || !PushNotifications) {
+          return;
+        }
+
+        const perm = await PushNotifications.requestPermissions();
+        if (perm.receive !== "granted") return;
+
+        await PushNotifications.register();
+
+        PushNotifications.addListener("registration", async (tokenObj) => {
+          if (!tokenObj?.value || !PIN) return;
+          try {
+            await fetch("/api/register-device", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-app-pin": PIN },
+              body: JSON.stringify({
+                token: tokenObj.value,
+                platform: cap.getPlatform ? cap.getPlatform() : "android"
+              })
+            });
+          } catch {}
+        });
+
+        PushNotifications.addListener("pushNotificationActionPerformed", (event) => {
+          const convId = event?.notification?.data?.conversationId;
+          if (convId) {
+            openChat(convId);
+          }
+        });
+      } catch {}
     }
 
     async function checkServerStatus() {
