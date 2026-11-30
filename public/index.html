@@ -13,7 +13,8 @@
     .lock-screen input { padding: 12px 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 16px; width: 240px; text-align: center; }
     .lock-screen button { padding: 12px 24px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
     .app { display: none; flex-direction: column; height: 100vh; }
-    header { background: #1e293b; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; }
+    header { background: #1e293b; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; gap: 8px; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .tabs { display: flex; gap: 8px; }
     .tab { padding: 6px 12px; border-radius: 999px; border: none; background: #334155; color: #e2e8f0; cursor: pointer; font-size: 13px; }
     .tab.active { background: #2563eb; color: #fff; font-weight: 600; }
@@ -40,6 +41,16 @@
       .back-btn { display: inline-block !important; margin-right: 8px; background: none; border: none; color: #fff; font-size: 18px; }
     }
     .back-btn { display: none; }
+    .icon-btn { padding: 6px 10px; border-radius: 999px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; cursor: pointer; font-size: 12px; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 420px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; }
+    .modal-card textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 13px; resize: vertical; }
+    .btn-primary { padding: 10px 14px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn-secondary { padding: 8px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; cursor: pointer; font-size: 13px; }
+    .status-pill { font-size: 12px; color: #94a3b8; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -52,10 +63,13 @@
   <div class="app" id="appScreen">
     <header>
       <strong>MRM Inbox</strong>
-      <div class="tabs">
-        <button class="tab active" onclick="setFilter('all', this)">All</button>
-        <button class="tab" onclick="setFilter('messenger', this)">Messenger</button>
-        <button class="tab" onclick="setFilter('telegram', this)">Telegram</button>
+      <div class="header-right">
+        <div class="tabs">
+          <button class="tab active" onclick="setFilter('all', this)">All</button>
+          <button class="tab" onclick="setFilter('messenger', this)">Messenger</button>
+          <button class="tab" onclick="setFilter('telegram', this)">Telegram</button>
+        </div>
+        <button class="icon-btn" onclick="openSettings()">⚙️ Settings</button>
       </div>
     </header>
     <div class="main">
@@ -72,6 +86,42 @@
         <div class="composer">
           <input type="text" id="replyInput" placeholder="စာရိုက်ပို့ရန်..." onkeydown="if(event.key==='Enter') sendReply()" />
           <button onclick="sendReply()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong>Settings</strong>
+        <button class="icon-btn" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div><strong>Auto-Reply Bot</strong></div>
+          <div class="status-pill">မက်ဆေ့ချ်ဝင်လျှင် အလိုအလျောက် ပြန်ဖြေရန်</div>
+        </div>
+        <input type="checkbox" id="autoReplyToggle" style="width:20px;height:20px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:13px;margin-bottom:6px;">
+          <strong>Auto-Reply စာသား (Default / Price Info)</strong>
+        </label>
+        <textarea id="autoReplyText" placeholder="Auto-reply ပြန်ပို့မည့် စာသားကို ရေးပါ..."></textarea>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div><strong>Server Status</strong></div>
+          <div class="status-pill" id="serverStatusText">မစစ်ဆေးရသေးပါ</div>
+        </div>
+        <button class="btn-secondary" onclick="checkServerStatus()">Check</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+        <button class="btn-secondary" onclick="lockAppAgain()">🔒 Lock / PIN</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" onclick="closeSettings()">Cancel</button>
+          <button class="btn-primary" onclick="saveSettings()">Save</button>
         </div>
       </div>
     </div>
@@ -169,6 +219,65 @@
 
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    const SETTINGS_KEY = "mrm_inbox_settings_v1";
+
+    function getLocalSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        return {
+          autoReply: saved.autoReply !== undefined ? saved.autoReply : true,
+          replyText: saved.replyText || ""
+        };
+      } catch {
+        return { autoReply: true, replyText: "" };
+      }
+    }
+
+    function openSettings() {
+      const s = getLocalSettings();
+      document.getElementById("autoReplyToggle").checked = !!s.autoReply;
+      document.getElementById("autoReplyText").value = s.replyText || "";
+      document.getElementById("settingsModal").classList.add("open");
+      checkServerStatus();
+    }
+
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+
+    function saveSettings() {
+      const autoReply = document.getElementById("autoReplyToggle").checked;
+      const replyText = document.getElementById("autoReplyText").value;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ autoReply, replyText }));
+      closeSettings();
+      alert("Settings သိမ်းဆည်းပြီးပါပြီ။");
+    }
+
+    async function checkServerStatus() {
+      const el = document.getElementById("serverStatusText");
+      el.textContent = "စစ်ဆေးနေသည်...";
+      try {
+        const res = await fetch("/api/chats", { headers: { "x-app-pin": PIN } });
+        if (res.ok) {
+          el.textContent = "Online (" + window.location.host + ")";
+        } else if (res.status === 401) {
+          el.textContent = "Connected (PIN verification required)";
+        } else {
+          el.textContent = "HTTP " + res.status;
+        }
+      } catch {
+        el.textContent = "Offline / Network error";
+      }
+    }
+
+    function lockAppAgain() {
+      closeSettings();
+      PIN = "";
+      document.getElementById("pinInput").value = "";
+      document.getElementById("appScreen").style.display = "none";
+      document.getElementById("lockScreen").style.display = "flex";
     }
   </script>
 </body>
