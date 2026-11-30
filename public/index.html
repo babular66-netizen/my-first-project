@@ -470,12 +470,35 @@
       alert("Settings သိမ်းဆည်းပြီးပါပြီ။");
     }
 
-    async function registerCapacitorPush() {
+    async function registerCapacitorPush(attempt = 1) {
       try {
         const cap = window.Capacitor;
-        const PushNotifications = cap?.Plugins?.PushNotifications;
-        if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || !PushNotifications) {
+        const platformName = cap?.getPlatform ? cap.getPlatform() : null;
+        const isNative =
+          Boolean(cap?.isNativePlatform && cap.isNativePlatform()) ||
+          Boolean(cap?.isNative) ||
+          platformName === "android" ||
+          platformName === "ios";
+        const PushNotifications =
+          cap?.Plugins?.PushNotifications || window.PushNotifications || null;
+
+        if (!cap || !isNative) {
+          if (attempt < 8) {
+            setPushDebugStatus(`Waiting bridge (${attempt}/8)...`);
+            setTimeout(() => registerCapacitorPush(attempt + 1), 600);
+            return;
+          }
           setPushDebugStatus("Not native Capacitor app");
+          return;
+        }
+
+        if (!PushNotifications) {
+          if (attempt < 8) {
+            setPushDebugStatus(`Waiting Push plugin (${attempt}/8)...`);
+            setTimeout(() => registerCapacitorPush(attempt + 1), 600);
+            return;
+          }
+          setPushDebugStatus("PushNotifications plugin missing");
           return;
         }
 
@@ -504,7 +527,7 @@
               headers: { "Content-Type": "application/json", "x-app-pin": PIN },
               body: JSON.stringify({
                 token: tokenObj.value,
-                platform: cap.getPlatform ? cap.getPlatform() : "android"
+                platform: platformName || "android"
               })
             });
             if (res.ok) {
