@@ -59,7 +59,7 @@
     .modal-card textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 13px; resize: vertical; }
     .btn-primary { padding: 10px 14px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
     .btn-secondary { padding: 8px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; cursor: pointer; font-size: 13px; }
-    .status-pill { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .status-pill { font-size: 12px; color: #94a3b8; margin-top: 2px; word-break: break-word; }
   </style>
 </head>
 <body>
@@ -121,7 +121,7 @@
       <div class="setting-row">
         <div>
           <div><strong>Notification Sound & Vibration</strong></div>
-          <div class="status-pill" id="notifPermText">စာအသစ်ဝင်လျှင် အသိပေးချက်နှင့် အသံပေးရန်</div>
+          <div class="status-pill" id="notifPermText">Push: Not checked yet</div>
         </div>
         <input type="checkbox" id="notifSoundToggle" style="width:20px;height:20px;" />
       </div>
@@ -156,6 +156,7 @@
     let prevChatSnapshot = new Map();
     let isFirstLoad = true;
     let isSending = false;
+    let lastPushStatus = "Not checked yet";
 
     const SETTINGS_KEY = "mrm_inbox_settings_v1";
     const READ_KEY = "mrm_inbox_read_counts_v1";
@@ -212,11 +213,12 @@
     function updateNotifPermLabel() {
       const el = document.getElementById("notifPermText");
       if (!el) return;
-      if (!("Notification" in window)) {
-        el.textContent = "Sound & vibration (WebView)";
-        return;
-      }
-      el.textContent = "Browser Notification: " + Notification.permission;
+      el.textContent = "Push: " + lastPushStatus;
+    }
+
+    function setPushDebugStatus(msg) {
+      lastPushStatus = msg;
+      updateNotifPermLabel();
     }
 
     function playNotifSound() {
@@ -473,18 +475,31 @@
         const cap = window.Capacitor;
         const PushNotifications = cap?.Plugins?.PushNotifications;
         if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || !PushNotifications) {
+          setPushDebugStatus("Not native Capacitor app");
           return;
         }
 
+        setPushDebugStatus("Checking permission...");
         const perm = await PushNotifications.requestPermissions();
-        if (perm.receive !== "granted") return;
+        if (perm.receive !== "granted") {
+          setPushDebugStatus("Permission: " + perm.receive);
+          return;
+        }
 
-        await PushNotifications.register();
+        await PushNotifications.removeAllListeners();
+
+        PushNotifications.addListener("registrationError", (err) => {
+          setPushDebugStatus("Reg error: " + JSON.stringify(err));
+        });
 
         PushNotifications.addListener("registration", async (tokenObj) => {
-          if (!tokenObj?.value || !PIN) return;
+          if (!tokenObj?.value || !PIN) {
+            setPushDebugStatus("Missing token or PIN");
+            return;
+          }
+          setPushDebugStatus("Sending token...");
           try {
-            await fetch("/api/register-device", {
+            const res = await fetch("/api/register-device", {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-app-pin": PIN },
               body: JSON.stringify({
@@ -492,7 +507,14 @@
                 platform: cap.getPlatform ? cap.getPlatform() : "android"
               })
             });
-          } catch {}
+            if (res.ok) {
+              setPushDebugStatus("Registered OK!");
+            } else {
+              setPushDebugStatus("Server HTTP " + res.status);
+            }
+          } catch (e) {
+            setPushDebugStatus("Network err: " + e.message);
+          }
         });
 
         PushNotifications.addListener("pushNotificationActionPerformed", (event) => {
@@ -501,7 +523,12 @@
             openChat(convId);
           }
         });
-      } catch {}
+
+        setPushDebugStatus("Registering FCM...");
+        await PushNotifications.register();
+      } catch (err) {
+        setPushDebugStatus("Exception: " + (err?.message || err));
+      }
     }
 
     async function checkServerStatus() {
