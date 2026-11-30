@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MRM Inbox</title>
+  <link rel="manifest" href="https://my-first-project-wzdb.onrender.com/manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; }
+    .lock-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 12px; padding: 20px; }
+    .lock-screen input { padding: 12px 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 16px; width: 240px; text-align: center; }
+    .lock-screen button { padding: 12px 24px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+    .app { display: none; flex-direction: column; height: 100vh; }
+    header { background: #1e293b; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; gap: 8px; flex-wrap: wrap; }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 8px; }
+    .tab { padding: 6px 12px; border-radius: 999px; border: none; background: #334155; color: #e2e8f0; cursor: pointer; font-size: 13px; }
+    .tab.active { background: #2563eb; color: #fff; font-weight: 600; }
+    .main { flex: 1; display: flex; overflow: hidden; }
+    .chat-list-panel { width: 100%; max-width: 360px; background: #111827; border-right: 1px solid #1f2937; display: flex; flex-direction: column; }
+    .search-box { padding: 10px 12px; background: #111827; border-bottom: 1px solid #1f2937; }
+    .search-box input { width: 100%; padding: 8px 12px; border-radius: 999px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 13px; outline: none; }
+    .chat-list { flex: 1; overflow-y: auto; }
+    .chat-item { padding: 14px 16px; border-bottom: 1px solid #1f2937; cursor: pointer; transition: background 0.15s ease; }
+    .chat-item:hover, .chat-item.active { background: #1e293b; }
+    .chat-item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chat-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; margin-left: 6px; text-transform: lowercase; }
+    .badge.messenger { background: #1d4ed8; color: #dbeafe; }
+    .badge.telegram { background: #0369a1; color: #e0f2fe; }
+    .unread-badge { background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .preview { font-size: 13px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+    .chat-item.has-unread .preview { color: #f8fafc; font-weight: 600; }
+    .chat-view { flex: 1; display: none; flex-direction: column; background: #0b1120; }
+    .chat-view.open { display: flex; }
+    .chat-header { padding: 12px 16px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; font-size: 14px; line-height: 1.45; word-break: break-word; }
+    .msg.incoming { align-self: flex-start; background: #1e293b; color: #f1f5f9; border-bottom-left-radius: 4px; }
+    .msg.outgoing { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+    .composer { display: flex; gap: 8px; padding: 10px 12px; background: #1e293b; border-top: 1px solid #334155; }
+    .composer input { flex: 1; padding: 10px 14px; border-radius: 999px; border: 1px solid #475569; background: #0f172a; color: #fff; outline: none; }
+    .composer button { padding: 10px 18px; border-radius: 999px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .composer button:disabled { opacity: 0.6; cursor: not-allowed; }
+    @media (max-width: 700px) {
+      .chat-list-panel { max-width: 100%; }
+      .chat-list-panel.hidden-mobile { display: none; }
+      .back-btn { display: inline-block !important; margin-right: 8px; background: none; border: none; color: #fff; font-size: 18px; cursor: pointer; }
+    }
+    .back-btn { display: none; }
+    .icon-btn { padding: 6px 10px; border-radius: 999px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; cursor: pointer; font-size: 12px; }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.75); align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 420px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; }
+    .modal-card textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 13px; resize: vertical; }
+    .btn-primary { padding: 10px 14px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn-secondary { padding: 8px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; cursor: pointer; font-size: 13px; }
+    .status-pill { font-size: 12px; color: #94a3b8; margin-top: 2px; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="lock-screen" id="lockScreen">
+    <h2>MRM Inbox App</h2>
+    <input type="password" id="pinInput" placeholder="Enter PIN" onkeydown="if(event.key==='Enter') unlock()" />
+    <button onclick="unlock()">Unlock</button>
+  </div>
+
+  <div class="app" id="appScreen">
+    <header>
+      <strong>MRM Inbox</strong>
+      <div class="header-right">
+        <div class="tabs">
+          <button class="tab active" onclick="setFilter('all', this)">All</button>
+          <button class="tab" onclick="setFilter('messenger', this)">Messenger</button>
+          <button class="tab" onclick="setFilter('telegram', this)">Telegram</button>
+        </div>
+        <button class="icon-btn" onclick="openSettings()">⚙️ Settings</button>
+      </div>
+    </header>
+    <div class="main">
+      <div class="chat-list-panel" id="chatListPanel">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="နာမည် သို့မဟုတ် စာသား ရှာရန်..." oninput="renderList()" />
+        </div>
+        <div class="chat-list" id="chatList"></div>
+      </div>
+      <div class="chat-view" id="chatView">
+        <div class="chat-header">
+          <div>
+            <button class="back-btn" onclick="backToList()">←</button>
+            <strong id="activeTitle"></strong>
+          </div>
+          <a href="https://t.me/Koko_tun_biz" target="_blank" style="color:#38bdf8;font-size:13px;text-decoration:none;">@Koko_tun_biz</a>
+        </div>
+        <div class="messages" id="messagesBox"></div>
+        <div class="composer">
+          <input type="text" id="replyInput" placeholder="စာရိုက်ပို့ရန်..." onkeydown="if(event.key==='Enter') sendReply()" />
+          <button id="sendBtn" onclick="sendReply()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong>Settings</strong>
+        <button class="icon-btn" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div><strong>Auto-Reply Bot</strong></div>
+          <div class="status-pill">မက်ဆေ့ချ်ဝင်လျှင် အလိုအလျောက် ပြန်ဖြေရန်</div>
+        </div>
+        <input type="checkbox" id="autoReplyToggle" style="width:20px;height:20px;" />
+      </div>
+      <div class="setting-row">
+        <div>
+          <div><strong>Notification Sound & Vibration</strong></div>
+          <div class="status-pill" id="notifPermText">Push: Not checked yet</div>
+        </div>
+        <input type="checkbox" id="notifSoundToggle" style="width:20px;height:20px;" />
+      </div>
+      <div>
+        <label style="display:block;font-size:13px;margin-bottom:6px;">
+          <strong>Auto-Reply စာသား (Default / Price Info)</strong>
+        </label>
+        <textarea id="autoReplyText" placeholder="Auto-reply ပြန်ပို့မည့် စာသားကို ရေးပါ..."></textarea>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div><strong>Server Status</strong></div>
+          <div class="status-pill" id="serverStatusText">မစစ်ဆေးရသေးပါ</div>
+        </div>
+        <button class="btn-secondary" onclick="checkServerStatus()">Check</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+        <button class="btn-secondary" onclick="lockAppAgain()">🔒 Lock / PIN</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" onclick="closeSettings()">Cancel</button>
+          <button class="btn-primary" onclick="saveSettings()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SERVER_URL = "https://my-first-project-wzdb.onrender.com";
+    const API_BASE = window.location.protocol.startsWith("http") && window.location.host
+      ? ""
+      : SERVER_URL;
+
+    function apiUrl(path) {
+      return `${API_BASE}${path}`;
+    }
+
+    let PIN = "";
+    let filter = "all";
+    let chats = [];
+    let activeId = null;
+    let prevChatSnapshot = new Map();
+    let isFirstLoad = true;
+    let isSending = false;
+    let lastPushStatus = "Not checked yet";
+
+    const SETTINGS_KEY = "mrm_inbox_settings_v1";
+    const READ_KEY = "mrm_inbox_read_counts_v1";
+
+    function getLocalSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        return {
+          autoReply: saved.autoReply !== undefined ? saved.autoReply : true,
+          notifSound: saved.notifSound !== undefined ? saved.notifSound : true,
+          replyText: saved.replyText || ""
+        };
+      } catch {
+        return { autoReply: true, notifSound: true, replyText: "" };
+      }
+    }
+
+    function getReadCounts() {
+      try {
+        return JSON.parse(localStorage.getItem(READ_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function markChatRead(chat) {
+      if (!chat) return;
+      const totalMsgs = (chat.messages || []).length;
+      const reads = getReadCounts();
+      reads[chat.id] = totalMsgs;
+      localStorage.setItem(READ_KEY, JSON.stringify(reads));
+    }
+
+    function getUnreadCount(chat) {
+      if (chat.id === activeId) return 0;
+      const msgs = chat.messages || [];
+      if (!msgs.length) return 0;
+      const reads = getReadCounts();
+      const lastReadCount = reads[chat.id];
+      if (lastReadCount === undefined) {
+        return isFirstLoad ? 0 : msgs.filter(m => m.direction === "incoming").length;
+      }
+      const unreadMsgs = msgs.slice(lastReadCount).filter(m => m.direction === "incoming");
+      return unreadMsgs.length;
+    }
+
+    function requestNotifPermission() {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().then(updateNotifPermLabel).catch(() => {});
+      }
+      updateNotifPermLabel();
+    }
+
+    function updateNotifPermLabel() {
+      const el = document.getElementById("notifPermText");
+      if (!el) return;
+      el.textContent = "Push: " + lastPushStatus;
+    }
+
+    function setPushDebugStatus(msg) {
+      lastPushStatus = msg;
+      updateNotifPermLabel();
+    }
+
+    function playNotifSound() {
+      const s = getLocalSettings();
+      if (!s.notifSound) return;
+      try {
+        if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          ctx.close();
+        }, 180);
+      } catch {}
+    }
+
+    function showChatNotification(chat) {
+      const title = `${chat.userName || "User"} (${chat.platform || "chat"})`;
+      const body = chat.lastMessage || "မက်ဆေ့ချ်အသစ် ဝင်လာပါသည်";
+      playNotifSound();
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          const n = new Notification(title, { body });
+          n.onclick = () => {
+            window.focus();
+            openChat(chat.id);
+          };
+        } catch {}
+      }
+    }
+
+    function checkNewIncomingMessages(currentChats) {
+      const nextSnapshot = new Map();
+
+      for (const c of currentChats) {
+        const msgs = c.messages || [];
+        const lastMsg = msgs[msgs.length - 1];
+        const sig = lastMsg
+          ? `${lastMsg.direction || ""}:${lastMsg.text || c.lastMessage || ""}:${msgs.length}`
+          : `:${c.lastMessage || ""}:0`;
+        nextSnapshot.set(c.id, sig);
+
+        if (!isFirstLoad) {
+          const prevSig = prevChatSnapshot.get(c.id);
+          const isIncoming = lastMsg ? lastMsg.direction === "incoming" : Boolean(c.lastMessage);
+          if (sig !== prevSig && isIncoming && c.id !== activeId) {
+            showChatNotification(c);
+          }
+        }
+      }
+
+      prevChatSnapshot = nextSnapshot;
+      isFirstLoad = false;
+    }
+
+    function unlock() {
+      PIN = document.getElementById("pinInput").value.trim();
+      if (!PIN) return;
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("appScreen").style.display = "flex";
+      requestNotifPermission();
+      registerCapacitorPush();
+      loadChats();
+      setInterval(loadChats, 4000);
+    }
+
+    function setFilter(nextFilter, el) {
+      filter = nextFilter;
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      renderList();
+    }
+
+    async function loadChats() {
+      try {
+        const res = await fetch(apiUrl("/api/chats"), { headers: { "x-app-pin": PIN } });
+        if (res.status === 401) {
+          alert("PIN မှားနေပါတယ်");
+          location.reload();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        chats = data.chats || [];
+        if (activeId) {
+          const activeChat = chats.find(c => c.id === activeId);
+          if (activeChat) markChatRead(activeChat);
+        }
+        checkNewIncomingMessages(chats);
+        renderList();
+        if (activeId) renderMessages();
+      } catch {}
+    }
+
+    function renderList() {
+      const listEl = document.getElementById("chatList");
+      const q = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
+
+      const filtered = chats.filter(c => {
+        const platformOk = filter === "all" || c.platform === filter;
+        if (!platformOk) return false;
+        if (!q) return true;
+        const nameMatch = String(c.userName || "").toLowerCase().includes(q);
+        const lastMatch = String(c.lastMessage || "").toLowerCase().includes(q);
+        const msgMatch = (c.messages || []).some(m => String(m.text || "").toLowerCase().includes(q));
+        return nameMatch || lastMatch || msgMatch;
+      });
+
+      listEl.innerHTML = filtered.map(c => {
+        const unread = getUnreadCount(c);
+        return `
+          <div class="chat-item ${c.id === activeId ? "active" : ""} ${unread > 0 ? "has-unread" : ""}" onclick="openChat('${c.id}')">
+            <div class="chat-item-top">
+              <div>
+                <strong>${escapeHtml(c.userName)}</strong>
+                <span class="badge ${c.platform}">${c.platform}</span>
+              </div>
+              ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ""}
+            </div>
+            <div class="chat-item-bottom">
+              <div class="preview">${escapeHtml(c.lastMessage || "")}</div>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div style="padding:20px;color:#94a3b8;">စာများ မရှိသေးပါ။</div>`;
+    }
+
+    function openChat(id) {
+      activeId = id;
+      const chat = chats.find(c => c.id === id);
+      if (chat) markChatRead(chat);
+      document.getElementById("chatView").classList.add("open");
+      if (window.innerWidth <= 700) {
+        document.getElementById("chatListPanel").classList.add("hidden-mobile");
+      }
+      renderList();
+      renderMessages();
+    }
+
+    function backToList() {
+      activeId = null;
+      document.getElementById("chatView").classList.remove("open");
+      document.getElementById("chatListPanel").classList.remove("hidden-mobile");
+      renderList();
+    }
+
+    function renderMessages() {
+      const chat = chats.find(c => c.id === activeId);
+      if (!chat) return;
+      document.getElementById("activeTitle").textContent = `${chat.userName} (${chat.platform})`;
+      const box = document.getElementById("messagesBox");
+      const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+      box.innerHTML = (chat.messages || []).map(m => `
+        <div class="msg ${m.direction}">${escapeHtml(m.text)}</div>
+      `).join("");
+      if (nearBottom || box.scrollTop === 0) {
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+
+    async function sendReply() {
+      if (isSending) return;
+      const input = document.getElementById("replyInput");
+      const btn = document.getElementById("sendBtn");
+      const text = input.value.trim();
+      const chat = chats.find(c => c.id === activeId);
+      if (!text || !chat) return;
+
+      isSending = true;
+      btn.disabled = true;
+      input.value = "";
+      try {
+        await fetch(apiUrl("/api/send"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-app-pin": PIN },
+          body: JSON.stringify({ platform: chat.platform, userId: chat.userId, text })
+        });
+        await loadChats();
+        const box = document.getElementById("messagesBox");
+        box.scrollTop = box.scrollHeight;
+      } finally {
+        isSending = false;
+        btn.disabled = false;
+        input.focus();
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    async function openSettings() {
+      const s = getLocalSettings();
+      document.getElementById("autoReplyToggle").checked = !!s.autoReply;
+      document.getElementById("notifSoundToggle").checked = !!s.notifSound;
+      document.getElementById("autoReplyText").value = s.replyText || "";
+      updateNotifPermLabel();
+      document.getElementById("settingsModal").classList.add("open");
+      checkServerStatus();
+
+      try {
+        const res = await fetch(apiUrl("/api/settings"), { headers: { "x-app-pin": PIN } });
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById("autoReplyToggle").checked = Boolean(data.autoReplyEnabled);
+          document.getElementById("autoReplyText").value = data.customReplyText || "";
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+            autoReply: Boolean(data.autoReplyEnabled),
+            notifSound: s.notifSound,
+            replyText: data.customReplyText || ""
+          }));
+        }
+      } catch {}
+    }
+
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
+
+    async function saveSettings() {
+      const autoReply = document.getElementById("autoReplyToggle").checked;
+      const notifSound = document.getElementById("notifSoundToggle").checked;
+      const replyText = document.getElementById("autoReplyText").value;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ autoReply, notifSound, replyText }));
+      if (notifSound) requestNotifPermission();
+
+      try {
+        await fetch(apiUrl("/api/settings"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-app-pin": PIN },
+          body: JSON.stringify({
+            autoReplyEnabled: autoReply,
+            customReplyText: replyText
+          })
+        });
+      } catch {}
+
+      closeSettings();
+      alert("Settings သိမ်းဆည်းပြီးပါပြီ။");
+    }
+
+    async function registerCapacitorPush(attempt = 1) {
+      try {
+        const cap = window.Capacitor;
+        const platformName = cap?.getPlatform ? cap.getPlatform() : null;
+        const isNative =
+          Boolean(cap?.isNativePlatform && cap.isNativePlatform()) ||
+          Boolean(cap?.isNative) ||
+          platformName === "android" ||
+          platformName === "ios";
+
+        let PushNotifications =
+          cap?.Plugins?.PushNotifications || window.PushNotifications || null;
+
+        if (!PushNotifications && cap && typeof cap.registerPlugin === "function") {
+          try {
+            PushNotifications = cap.registerPlugin("PushNotifications");
+          } catch {}
+        }
+
+        if (!cap || !isNative) {
+          if (attempt < 10) {
+            setPushDebugStatus(`Waiting bridge (${attempt}/10)...`);
+            setTimeout(() => registerCapacitorPush(attempt + 1), 600);
+            return;
+          }
+          setPushDebugStatus("Not native Capacitor app");
+          return;
+        }
+
+        if (!PushNotifications || typeof PushNotifications.requestPermissions !== "function") {
+          if (attempt < 10) {
+            setPushDebugStatus(`Waiting Push plugin (${attempt}/10)...`);
+            setTimeout(() => registerCapacitorPush(attempt + 1), 600);
+            return;
+          }
+          setPushDebugStatus("PushNotifications plugin missing");
+          return;
+        }
+
+        setPushDebugStatus("Checking permission...");
+        const perm = await PushNotifications.requestPermissions();
+        if (perm.receive !== "granted") {
+          setPushDebugStatus("Permission: " + perm.receive);
+          return;
+        }
+
+        if (typeof PushNotifications.removeAllListeners === "function") {
+          await PushNotifications.removeAllListeners();
+        }
+
+        PushNotifications.addListener("registrationError", (err) => {
+          setPushDebugStatus("Reg error: " + JSON.stringify(err));
+        });
+
+        PushNotifications.addListener("registration", async (tokenObj) => {
+          if (!tokenObj?.value || !PIN) {
+            setPushDebugStatus("Missing token or PIN");
+            return;
+          }
+          setPushDebugStatus("Sending token...");
+          try {
+            const res = await fetch(apiUrl("/api/register-device"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-app-pin": PIN },
+              body: JSON.stringify({
+                token: tokenObj.value,
+                platform: platformName || "android"
+              })
+            });
+            if (res.ok) {
+              setPushDebugStatus("Registered OK!");
+            } else {
+              setPushDebugStatus("Server HTTP " + res.status);
+            }
+          } catch (e) {
+            setPushDebugStatus("Network err: " + e.message);
+          }
+        });
+
+        PushNotifications.addListener("pushNotificationActionPerformed", (event) => {
+          const convId = event?.notification?.data?.conversationId;
+          if (convId) {
+            openChat(convId);
+          }
+        });
+
+        setPushDebugStatus("Registering FCM...");
+        await PushNotifications.register();
+      } catch (err) {
+        setPushDebugStatus("Exception: " + (err?.message || err));
+      }
+    }
+
+    async function checkServerStatus() {
+      const el = document.getElementById("serverStatusText");
+      el.textContent = "စစ်ဆေးနေသည်...";
+      try {
+        const res = await fetch(apiUrl("/api/chats"), { headers: { "x-app-pin": PIN } });
+        const hostLabel = window.location.host || "my-first-project-wzdb.onrender.com";
+        if (res.ok) {
+          el.textContent = "Online (" + hostLabel + ")";
+        } else if (res.status === 401) {
+          el.textContent = "Connected (PIN verification required)";
+        } else {
+          el.textContent = "HTTP " + res.status;
+        }
+      } catch {
+        el.textContent = "Offline / Network error";
+      }
+    }
+
+    function lockAppAgain() {
+      closeSettings();
+      PIN = "";
+      isFirstLoad = true;
+      prevChatSnapshot.clear();
+      document.getElementById("pinInput").value = "";
+      document.getElementById("appScreen").style.display = "none";
+      document.getElementById("lockScreen").style.display = "flex";
+    }
+  </script>
+</body>
+</html>
