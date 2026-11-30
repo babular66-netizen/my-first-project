@@ -34,7 +34,10 @@ jobs:
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
-      - run: cd android && ANDROID_HOME=$HOME/android-sdk ./gradlew assembleDebug
+      - run: |
+          export ANDROID_HOME=$HOME/android-sdk
+          export ANDROID_SDK_ROOT=$HOME/android-sdk
+          cd android && ./gradlew assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
