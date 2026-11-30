@@ -482,6 +482,11 @@ app.post("/api/register-device", checkPin, async (req, res) => {
   try {
     const token = String(req.body?.token || "").trim();
     const platform = String(req.body?.platform || "android").trim();
+    console.log("Register device hit:", {
+      platform,
+      hasToken: Boolean(token),
+      tokenLen: token.length,
+    });
     if (!token) {
       return res.status(400).json({ error: "Missing device token" });
     }
@@ -495,8 +500,10 @@ app.post("/api/register-device", checkPin, async (req, res) => {
       `,
       [token, platform]
     );
+    console.log("Device token saved to DB successfully!");
     res.json({ ok: true });
   } catch (err) {
+    console.error("Register device error:", err);
     res.status(500).json({ error: err.message });
   }
 });
