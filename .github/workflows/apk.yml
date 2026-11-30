@@ -31,7 +31,11 @@ jobs:
           yes | $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$HOME/android-sdk --licenses > /dev/null
           $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$HOME/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - run: npm install
+      - name: Install dependencies and Capacitor Push plugin
+        run: |
+          npm install
+          npm install @capacitor/push-notifications
+
       - run: npx cap add android
 
       - name: Add google-services.json
