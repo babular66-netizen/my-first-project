@@ -2,14 +2,6 @@
   "appId": "com.mrm.inbox",
   "appName": "MRM Inbox",
   "webDir": "public",
-  "server": {
-    "url": "https://my-first-project-wzdb.onrender.com",
-    "cleartext": false,
-    "allowNavigation": [
-      "my-first-project-wzdb.onrender.com",
-      "*.onrender.com"
-    ]
-  },
   "android": {
     "allowMixedContent": false
   }
