@@ -1,4 +1,4 @@
-name: MRM Inbox APK
+Name: MRM Inbox APK
 
 on:
   workflow_dispatch:
@@ -38,6 +38,26 @@ jobs:
 
       - run: npx cap add android
 
+      - name: Register PushNotifications plugin in MainActivity
+        run: |
+          MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN_ACTIVITY" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = process.argv[1];
+              let code = fs.readFileSync(p, "utf8");
+              const imp = "import com.capacitorjs.plugins.pushnotifications.PushNotificationsPlugin;";
+              const reg = "registerPlugin(PushNotificationsPlugin.class);";
+              if (!code.includes(imp)) {
+                code = code.replace(/package\s+[^;]+;\s*/, (m) => m + "\n" + imp + "\n");
+              }
+              if (!code.includes(reg)) {
+                code = code.replace(/super\.onCreate\([^\)]*\);\s*/, (m) => m + "\n    " + reg + "\n");
+              }
+              fs.writeFileSync(p, code, "utf8");
+            ' "$MAIN_ACTIVITY"
+          fi
+
       - name: Add google-services.json
         if: env.GOOGLE_SERVICES_JSON != ''
         env:
@@ -46,6 +66,7 @@ jobs:
           mkdir -p android/app
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
 
+      - run: npx cap update android
       - run: npx cap sync android
 
       - run: |
