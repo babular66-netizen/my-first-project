@@ -1,3 +1,4 @@
+
 const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
@@ -69,6 +70,17 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+
+  // Products Database
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS products (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      price TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
 }
 
 async function getAppSettings() {
@@ -101,6 +113,7 @@ async function getFcmAccessToken() {
     console.log("FCM Warning: FIREBASE_SERVICE_ACCOUNT_JSON is missing");
     return null;
   }
+
   const now = Math.floor(Date.now() / 1000);
   if (cachedFcmAuth && now < cachedFcmExpiry - 60) {
     return cachedFcmAuth;
@@ -124,14 +137,17 @@ async function getFcmAccessToken() {
   const signature = base64UrlEncode(signer.sign(sa.private_key));
   const jwt = `${signInput}.${signature}`;
 
-  const tokenRes = await fetch(sa.token_uri || "https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: jwt,
-    }),
-  });
+  const tokenRes = await fetch(
+    sa.token_uri || "https://oauth2.googleapis.com/token",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: jwt,
+      }),
+    }
+  );
 
   const tokenJson = await tokenRes.json();
   if (!tokenRes.ok || !tokenJson.access_token) {
@@ -149,6 +165,7 @@ async function getFcmAccessToken() {
 async function sendPushToAllDevices({ title, body, data = {} }) {
   try {
     if (!FIREBASE_SERVICE_ACCOUNT_JSON) return;
+
     const tokensRes = await pool.query(`SELECT token FROM device_tokens;`);
     console.log(`Sending push to ${tokensRes.rows.length} device(s)...`);
     if (!tokensRes.rows.length) return;
@@ -175,9 +192,7 @@ async function sendPushToAllDevices({ title, body, data = {} }) {
             data: stringData,
             android: {
               priority: "high",
-              notification: {
-                sound: "default",
-              },
+              notification: { sound: "default" },
             },
           },
         }),
@@ -190,7 +205,9 @@ async function sendPushToAllDevices({ title, body, data = {} }) {
           errText.includes("UNREGISTERED") ||
           errText.includes("registration-token-not-registered")
         ) {
-          await pool.query(`DELETE FROM device_tokens WHERE token = $1;`, [row.token]);
+          await pool.query(`DELETE FROM device_tokens WHERE token = $1;`, [
+            row.token,
+          ]);
         }
       } else {
         console.log("FCM push sent successfully!");
@@ -244,10 +261,10 @@ function getAutoReply(messageText = "", customReplyText = "") {
 
   const adminKeywords = [
     "admin", "လူ", "ဆက်သွယ်", "ဖုန်း",
-    "contact", "human",
-    "support", "viber", "telegram",
-    "tg", "တယ်လီဂရမ်", "လင့်", "username"
+    "contact", "human", "support", "viber",
+    "telegram", "tg", "တယ်လီဂရမ်", "လင့်", "username"
   ];
+
   if (adminKeywords.some((word) => text.includes(word))) {
     return (
       "ဟုတ်ကဲ့ပါခင်ဗျာ။ Admin ထံသို့ တိုက်ရိုက် ဆက်သွယ်နိုင်ပါပြီ။ 👤💬\n\n" +
@@ -261,10 +278,10 @@ function getAutoReply(messageText = "", customReplyText = "") {
 
   const priceKeywords = [
     "ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး",
-    "price", "cost",
-    "ဘယ်လောက်", "ဝင်ငွေ", "m1", "m2",
-    "m3", "m4", "level"
+    "price", "cost", "ဘယ်လောက်", "ဝင်ငွေ",
+    "m1", "m2", "m3", "m4", "level"
   ];
+
   if (priceKeywords.some((word) => text.includes(word))) {
     return (
       "MRM Online Marketing ၏ M Level အဆင့် အလိုက် ဈေးနှုန်းနှင့် နေ့စဉ်ဝင်ငွေ အသေးစိတ်မှာ- 💰 📊\n\n" +
@@ -280,10 +297,10 @@ function getAutoReply(messageText = "", customReplyText = "") {
 
   const serviceKeywords = [
     "ဝန်ဆောင်မှု", "service", "services",
-    "ဘာတွေလုပ်", "အကြောင်း",
-    "အလုပ်သင်", "free", "သက်တမ်း",
-    "ဝန်ထမ်း"
+    "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်",
+    "free", "သက်တမ်း", "ဝန်ထမ်း"
   ];
+
   if (serviceKeywords.some((word) => text.includes(word))) {
     return (
       "MRM Online Marketing မှ စီစဉ်ပေး ထားသော အစီအစဉ်နှင့် အဆင့်များမှာ- 🚀 📋\n\n" +
@@ -296,10 +313,10 @@ function getAutoReply(messageText = "", customReplyText = "") {
   }
 
   const greetings = [
-    "မင်္ဂလာပါ",
-    "mingalarpar", "hello", "hi", "hey",
-    "ဟယ်လို", "မင်္ဂလာ"
+    "မင်္ဂလာပါ", "mingalarpar", "hello",
+    "hi", "hey", "ဟယ်လို", "မင်္ဂလာ"
   ];
+
   if (greetings.some((word) => text.includes(word))) {
     return (
       "မင်္ဂလာပါခင်ဗျာ 🙏✨\n" +
@@ -318,6 +335,7 @@ function getAutoReply(messageText = "", customReplyText = "") {
   );
 }
 
+// Messenger Webhook Verification
 app.get("/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
   const token = req.query["hub.verify_token"];
@@ -330,6 +348,7 @@ app.get("/webhook", (req, res) => {
   return res.sendStatus(403);
 });
 
+// Messenger Incoming Messages
 app.post("/webhook", async (req, res) => {
   const body = req.body;
   if (body.object !== "page") {
@@ -368,6 +387,7 @@ async function sendMessengerText(recipientId, text) {
   if (!PAGE_ACCESS_TOKEN) {
     throw new Error("PAGE_ACCESS_TOKEN is missing");
   }
+
   const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`;
   const response = await fetch(url, {
     method: "POST",
@@ -377,6 +397,7 @@ async function sendMessengerText(recipientId, text) {
       message: { text },
     }),
   });
+
   const result = await response.json();
   if (!response.ok) {
     throw new Error(JSON.stringify(result));
@@ -387,6 +408,7 @@ async function sendMessengerText(recipientId, text) {
 async function sendReply(senderId, message, customReplyText = "") {
   const reply = getAutoReply(message, customReplyText);
   await sendMessengerText(senderId, reply);
+
   await saveMessage({
     platform: "messenger",
     userId: senderId,
@@ -395,8 +417,10 @@ async function sendReply(senderId, message, customReplyText = "") {
   });
 }
 
+// Telegram Webhook
 app.post("/tg-webhook", async (req, res) => {
   res.sendStatus(200);
+
   try {
     const msg = req.body?.message;
     if (!msg || !msg.text) return;
@@ -419,6 +443,7 @@ app.post("/tg-webhook", async (req, res) => {
     const settings = await getAppSettings();
     if (TELEGRAM_BOT_TOKEN && settings.autoReplyEnabled) {
       const reply = getAutoReply(text, settings.customReplyText);
+
       const tgRes = await fetch(
         `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
         {
@@ -427,6 +452,7 @@ app.post("/tg-webhook", async (req, res) => {
           body: JSON.stringify({ chat_id: chatId, text: reply }),
         }
       );
+
       const tgData = await tgRes.json();
       if (!tgData.ok) throw new Error(JSON.stringify(tgData));
 
@@ -443,6 +469,7 @@ app.post("/tg-webhook", async (req, res) => {
   }
 });
 
+// PIN Authentication
 function checkPin(req, res, next) {
   const pin = req.headers["x-app-pin"];
   if (pin !== APP_PIN) {
@@ -451,6 +478,7 @@ function checkPin(req, res, next) {
   next();
 }
 
+// Settings API
 app.get("/api/settings", checkPin, async (req, res) => {
   try {
     const settings = await getAppSettings();
@@ -464,6 +492,7 @@ app.post("/api/settings", checkPin, async (req, res) => {
   try {
     const autoReplyEnabled = Boolean(req.body?.autoReplyEnabled);
     const customReplyText = String(req.body?.customReplyText ?? "");
+
     await pool.query(
       `
       UPDATE app_settings
@@ -472,24 +501,29 @@ app.post("/api/settings", checkPin, async (req, res) => {
       `,
       [autoReplyEnabled, customReplyText]
     );
+
     res.json({ ok: true, autoReplyEnabled, customReplyText });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+// Push Notification Device Registration
 app.post("/api/register-device", checkPin, async (req, res) => {
   try {
     const token = String(req.body?.token || "").trim();
     const platform = String(req.body?.platform || "android").trim();
+
     console.log("Register device hit:", {
       platform,
       hasToken: Boolean(token),
       tokenLen: token.length,
     });
+
     if (!token) {
       return res.status(400).json({ error: "Missing device token" });
     }
+
     await pool.query(
       `
       INSERT INTO device_tokens (token, platform, updated_at)
@@ -500,6 +534,7 @@ app.post("/api/register-device", checkPin, async (req, res) => {
       `,
       [token, platform]
     );
+
     console.log("Device token saved to DB successfully!");
     res.json({ ok: true });
   } catch (err) {
@@ -508,6 +543,82 @@ app.post("/api/register-device", checkPin, async (req, res) => {
   }
 });
 
+// =====================================
+// PRODUCTS DATABASE API
+// =====================================
+
+// Get all products
+app.get("/api/products", checkPin, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT id, name, price, note, created_at
+      FROM products
+      ORDER BY created_at DESC, id DESC;
+    `);
+
+    res.json({ products: result.rows });
+  } catch (err) {
+    console.error("Load products error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Add a product
+app.post("/api/products", checkPin, async (req, res) => {
+  try {
+    const name = String(req.body?.name || "").trim();
+    const price = String(req.body?.price ?? "").trim();
+    const note = String(req.body?.note ?? "").trim();
+
+    if (!name) {
+      return res.status(400).json({ error: "Product name is required" });
+    }
+
+    const result = await pool.query(
+      `
+      INSERT INTO products (name, price, note)
+      VALUES ($1, $2, $3)
+      RETURNING id, name, price, note, created_at;
+      `,
+      [name, price, note]
+    );
+
+    res.status(201).json({
+      ok: true,
+      product: result.rows[0],
+    });
+  } catch (err) {
+    console.error("Add product error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete a product
+app.delete("/api/products/:id", checkPin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "Invalid product ID" });
+    }
+
+    const result = await pool.query(
+      `DELETE FROM products WHERE id = $1 RETURNING id;`,
+      [id]
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({ error: "Product not found" });
+    }
+
+    res.json({ ok: true, id });
+  } catch (err) {
+    console.error("Delete product error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Chats API
 app.get("/api/chats", checkPin, async (req, res) => {
   try {
     const convRes = await pool.query(`
@@ -523,10 +634,12 @@ app.get("/api/chats", checkPin, async (req, res) => {
     `);
 
     const msgMap = new Map();
+
     for (const m of msgRes.rows) {
       if (!msgMap.has(m.conversation_id)) {
         msgMap.set(m.conversation_id, []);
       }
+
       msgMap.get(m.conversation_id).push({
         direction: m.direction,
         text: m.text,
@@ -551,8 +664,10 @@ app.get("/api/chats", checkPin, async (req, res) => {
   }
 });
 
+// Send Message API
 app.post("/api/send", checkPin, async (req, res) => {
   const { platform, userId, text } = req.body;
+
   if (!platform || !userId || !text) {
     return res.status(400).json({ error: "Missing fields" });
   }
@@ -564,6 +679,7 @@ app.post("/api/send", checkPin, async (req, res) => {
       if (!TELEGRAM_BOT_TOKEN) {
         return res.status(400).json({ error: "TELEGRAM_BOT_TOKEN is missing" });
       }
+
       const tgRes = await fetch(
         `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
         {
@@ -572,6 +688,7 @@ app.post("/api/send", checkPin, async (req, res) => {
           body: JSON.stringify({ chat_id: userId, text }),
         }
       );
+
       const tgData = await tgRes.json();
       if (!tgData.ok) throw new Error(JSON.stringify(tgData));
     } else {
@@ -592,7 +709,9 @@ app.post("/api/send", checkPin, async (req, res) => {
   }
 });
 
+// Start Server
 const PORT = process.env.PORT || 10000;
+
 initDb()
   .then(() => {
     app.listen(PORT, "0.0.0.0", () => {
