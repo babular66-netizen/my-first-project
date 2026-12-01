@@ -90,7 +90,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .customer-row .avatar{width:40px;height:40px}
 .customer-row .grow{flex:1;min-width:0}
 .customer-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
-.product-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px}
+.product-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;min-width:0;overflow-wrap:anywhere}
 .product-card b{display:block;margin-bottom:6px}
 .product-card small{color:var(--muted)}
 .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -244,231 +244,687 @@ button:disabled{opacity:.5;cursor:not-allowed}
 const SERVER_URL="https://my-first-project-wzdb.onrender.com";
 const API_BASE=(location.protocol.startsWith("http")&&location.host)?"":SERVER_URL;
 const apiUrl=p=>API_BASE+p;
+
 let PIN="",filter="all",chats=[],activeId=null,isSending=false,isFirstLoad=true;
 let previousSnapshot=new Map();
+
 const SETTINGS_KEY="mrm_inbox_settings_v1";
 const READ_KEY="mrm_inbox_read_counts_v1";
-const PRODUCTS_KEY="mrm_inbox_products_v1";
+
 function el(id){return document.getElementById(id)}
-function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
-function getLocalSettings(){try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")}catch{return {}}}
+
+function escapeHtml(s){
+ return String(s??"").replace(/[&<>"']/g,m=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[m]))
+}
+
+function getLocalSettings(){
+ try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")}
+ catch{return {}}
+}
 
 function unlock(){
  PIN=el("pinInput").value.trim();
  if(!PIN)return;
+
  el("lockError").textContent="စစ်ဆေးနေသည်...";
- fetch(apiUrl("/api/chats"),{headers:{"x-app-pin":PIN}}).then(async r=>{
+
+ fetch(apiUrl("/api/chats"),{headers:{"x-app-pin":PIN}})
+ .then(async r=>{
   if(r.status===401)throw Error("PIN မှားနေပါတယ်။ ပြန်စစ်ပါ။");
   if(!r.ok)throw Error("Server ကို ချိတ်ဆက်မရပါ။");
+
   el("lockScreen").style.display="none";
   el("appScreen").style.display="flex";
+
   requestNotifPermission();
   registerCapacitorPush();
+
   await loadChats();
-  if(!window.mrmPoll)window.mrmPoll=setInterval(loadChats,5000);
- }).catch(e=>{PIN="";el("lockError").textContent=e.message});
+
+  if(!window.mrmPoll){
+   window.mrmPoll=setInterval(loadChats,5000);
+  }
+ })
+ .catch(e=>{
+  PIN="";
+  el("lockError").textContent=e.message;
+ });
 }
-el("pinInput").addEventListener("keydown",e=>{if(e.key==="Enter")unlock()});
+
+el("pinInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter")unlock()
+});
 
 function showPage(page,button){
- const names={Home:"homePage",Inbox:"inboxPage",Customers:"customersPage",Products:"productsPage",More:"morePage"};
+ const names={
+  Home:"homePage",
+  Inbox:"inboxPage",
+  Customers:"customersPage",
+  Products:"productsPage",
+  More:"morePage"
+ };
+
  Object.values(names).forEach(id=>el(id).classList.remove("active"));
  el(names[page]||"homePage").classList.add("active");
+
  document.querySelectorAll(".navitem").forEach(b=>b.classList.remove("active"));
+
  const nav=button||document.querySelector(`[data-page="${page}"]`);
  if(nav)nav.classList.add("active");
- if(page==="Inbox"){activeId=null;el("chatView").classList.remove("open");renderList()}
+
+ if(page==="Inbox"){
+  activeId=null;
+  el("chatView").classList.remove("open");
+  renderList();
+ }
+
  if(page==="Customers")renderCustomers();
  if(page==="Products")renderProducts();
  if(page==="Home")renderDashboard();
 }
+
 function setFilter(next,button){
  filter=next;
  document.querySelectorAll(".filter").forEach(b=>b.classList.remove("active"));
  button.classList.add("active");
  renderList();
 }
+
 async function loadChats(){
  if(!PIN)return;
+
  try{
-  const r=await fetch(apiUrl("/api/chats"),{headers:{"x-app-pin":PIN}});
-  if(r.status===401){alert("PIN မှားနေပါတယ်။");lockAppAgain();return}
+  const r=await fetch(apiUrl("/api/chats"),{
+   headers:{"x-app-pin":PIN}
+  });
+
+  if(r.status===401){
+   alert("PIN မှားနေပါတယ်။");
+   lockAppAgain();
+   return;
+  }
+
   if(!r.ok)return;
+
   const data=await r.json();
   chats=Array.isArray(data.chats)?data.chats:[];
+
   checkNewMessages();
-  renderList();renderDashboard();
+  renderList();
+  renderDashboard();
+
   if(activeId)renderMessages();
-  if(el("customersPage").classList.contains("active"))renderCustomers();
+
+  if(el("customersPage").classList.contains("active")){
+   renderCustomers();
+  }
  }catch(e){}
 }
+
 function getUnread(c){
- try{const read=JSON.parse(localStorage.getItem(READ_KEY)||"{}");return Math.max(0,(c.messages||[]).slice(read[c.id]||0).filter(m=>m.direction==="incoming").length)}catch{return 0}
+ try{
+  const read=JSON.parse(localStorage.getItem(READ_KEY)||"{}");
+  return Math.max(
+   0,
+   (c.messages||[])
+    .slice(read[c.id]||0)
+    .filter(m=>m.direction==="incoming").length
+  );
+ }catch{return 0}
 }
+
 function markRead(c){
- try{const read=JSON.parse(localStorage.getItem(READ_KEY)||"{}");read[c.id]=(c.messages||[]).length;localStorage.setItem(READ_KEY,JSON.stringify(read))}catch{}
+ try{
+  const read=JSON.parse(localStorage.getItem(READ_KEY)||"{}");
+  read[c.id]=(c.messages||[]).length;
+  localStorage.setItem(READ_KEY,JSON.stringify(read));
+ }catch{}
 }
+
 function renderList(){
  const q=el("searchInput").value.trim().toLowerCase();
- const rows=chats.filter(c=>(filter==="all"||c.platform===filter)&&(!q||String(c.userName||"").toLowerCase().includes(q)||String(c.lastMessage||"").toLowerCase().includes(q)||(c.messages||[]).some(m=>String(m.text||"").toLowerCase().includes(q))));
+
+ const rows=chats.filter(c=>
+  (filter==="all"||c.platform===filter)&&
+  (
+   !q||
+   String(c.userName||"").toLowerCase().includes(q)||
+   String(c.lastMessage||"").toLowerCase().includes(q)||
+   (c.messages||[]).some(m=>String(m.text||"").toLowerCase().includes(q))
+  )
+ );
+
  el("chatCount").textContent=chats.length+" စကားပြောခန်း";
- el("chatList").innerHTML=rows.map(c=>`<div class="chat-item ${c.id===activeId?"active":""}" onclick="openChat('${escapeHtml(c.id)}')"><div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div><div class="chat-info"><div class="chat-top"><span class="chat-name">${escapeHtml(c.userName||"Customer")}</span>${getUnread(c)?`<span class="unread">${getUnread(c)}</span>`:""}</div><div class="chat-preview">${escapeHtml(c.lastMessage||"စာမရှိသေးပါ")}</div><div class="platform">${escapeHtml(c.platform||"messenger")}</div></div></div>`).join("")||'<div class="empty">စာများ မရှိသေးပါ။</div>';
+
+ el("chatList").innerHTML=rows.map(c=>`
+  <div class="chat-item ${c.id===activeId?"active":""}" onclick="openChat('${escapeHtml(c.id)}')">
+   <div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div>
+   <div class="chat-info">
+    <div class="chat-top">
+     <span class="chat-name">${escapeHtml(c.userName||"Customer")}</span>
+     ${getUnread(c)?`<span class="unread">${getUnread(c)}</span>`:""}
+    </div>
+    <div class="chat-preview">${escapeHtml(c.lastMessage||"စာမရှိသေးပါ")}</div>
+    <div class="platform">${escapeHtml(c.platform||"messenger")}</div>
+   </div>
+  </div>
+ `).join("")||'<div class="empty">စာများ မရှိသေးပါ။</div>';
 }
+
 function openChat(id){
  activeId=id;
+
  const c=chats.find(x=>String(x.id)===String(id));
  if(c)markRead(c);
+
  el("chatView").classList.add("open");
- renderList();renderMessages();
+ renderList();
+ renderMessages();
 }
-function backToList(){activeId=null;el("chatView").classList.remove("open");renderList()}
+
+function backToList(){
+ activeId=null;
+ el("chatView").classList.remove("open");
+ renderList();
+}
+
 function renderMessages(){
- const c=chats.find(x=>String(x.id)===String(activeId));if(!c)return;
+ const c=chats.find(x=>String(x.id)===String(activeId));
+ if(!c)return;
+
  el("activeTitle").textContent=c.userName||"Customer";
  el("activePlatform").textContent=c.platform||"Messenger";
  el("chatAvatar").textContent=(c.userName||"?").slice(0,1).toUpperCase();
- const box=el("messagesBox"),wasBottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;
- box.innerHTML=(c.messages||[]).map(m=>`<div class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}">${escapeHtml(m.text)}</div>`).join("");
+
+ const box=el("messagesBox");
+ const wasBottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;
+
+ box.innerHTML=(c.messages||[]).map(m=>`
+  <div class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}">${escapeHtml(m.text)}</div>
+ `).join("");
+
  if(wasBottom)box.scrollTop=box.scrollHeight;
+
  markRead(c);
 }
+
 async function sendReply(){
  if(isSending)return;
+
  const c=chats.find(x=>String(x.id)===String(activeId));
- const input=el("replyInput"),message=input.value.trim();
+ const input=el("replyInput");
+ const message=input.value.trim();
+
  if(!c||!message)return;
- isSending=true;el("sendBtn").disabled=true;
+
+ isSending=true;
+ el("sendBtn").disabled=true;
+
  try{
-  const r=await fetch(apiUrl("/api/send"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({platform:c.platform,userId:c.userId,text:message})});
-  if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(d.error||"HTTP "+r.status)}
-  input.value="";await loadChats();
+  const r=await fetch(apiUrl("/api/send"),{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "x-app-pin":PIN
+   },
+   body:JSON.stringify({
+    platform:c.platform,
+    userId:c.userId,
+    text:message
+   })
+  });
+
+  if(!r.ok){
+   const d=await r.json().catch(()=>({}));
+   throw Error(d.error||"HTTP "+r.status);
+  }
+
+  input.value="";
+  await loadChats();
   el("messagesBox").scrollTop=el("messagesBox").scrollHeight;
- }catch(e){alert("စာပို့မရသေးပါ။ "+e.message)}
- finally{isSending=false;el("sendBtn").disabled=false}
+
+ }catch(e){
+  alert("စာပို့မရသေးပါ။ "+e.message);
+ }finally{
+  isSending=false;
+  el("sendBtn").disabled=false;
+ }
 }
 
 function renderDashboard(){
  const all=chats.flatMap(c=>c.messages||[]);
+
  el("totalChats").textContent=chats.length;
  el("totalCustomers").textContent=chats.length;
  el("incomingCount").textContent=all.filter(m=>m.direction==="incoming").length;
  el("outgoingCount").textContent=all.filter(m=>m.direction==="outgoing").length;
- const recent=[...chats].sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt)).slice(0,5);
- el("recentChats").innerHTML=recent.map(c=>`<div class="customer-row"><div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div><div class="grow"><b>${escapeHtml(c.userName||"Customer")}</b><small>${escapeHtml(c.lastMessage||"")}</small></div><button class="action" onclick="showPage('Inbox');openChat('${escapeHtml(c.id)}')">ကြည့်ရန်</button></div>`).join("")||'<div class="empty">စကားပြောခန်း မရှိသေးပါ</div>';
+
+ const recent=[...chats]
+  .sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt))
+  .slice(0,5);
+
+ el("recentChats").innerHTML=recent.map(c=>`
+  <div class="customer-row">
+   <div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div>
+   <div class="grow">
+    <b>${escapeHtml(c.userName||"Customer")}</b>
+    <small>${escapeHtml(c.lastMessage||"")}</small>
+   </div>
+   <button class="action" onclick="showPage('Inbox');openChat('${escapeHtml(c.id)}')">ကြည့်ရန်</button>
+  </div>
+ `).join("")||'<div class="empty">စကားပြောခန်း မရှိသေးပါ</div>';
 }
+
 function renderCustomers(){
  const q=el("customerSearch").value.trim().toLowerCase();
- const rows=chats.filter(c=>(c.userName||"").toLowerCase().includes(q)||(c.platform||"").toLowerCase().includes(q));
- el("customerList").innerHTML=rows.map(c=>`<div class="customer-row"><div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div><div class="grow"><b>${escapeHtml(c.userName||"Customer")}</b><small>${escapeHtml(c.platform)} · ${escapeHtml(c.userId)}</small><small>${escapeHtml(c.lastMessage||"")}</small></div><button class="action" onclick="showPage('Inbox');openChat('${escapeHtml(c.id)}')">Chat</button></div>`).join("")||'<div class="empty">Customer မရှိသေးပါ</div>';
+
+ const rows=chats.filter(c=>
+  (c.userName||"").toLowerCase().includes(q)||
+  (c.platform||"").toLowerCase().includes(q)
+ );
+
+ el("customerList").innerHTML=rows.map(c=>`
+  <div class="customer-row">
+   <div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div>
+   <div class="grow">
+    <b>${escapeHtml(c.userName||"Customer")}</b>
+    <small>${escapeHtml(c.platform)} · ${escapeHtml(c.userId)}</small>
+    <small>${escapeHtml(c.lastMessage||"")}</small>
+   </div>
+   <button class="action" onclick="showPage('Inbox');openChat('${escapeHtml(c.id)}')">Chat</button>
+  </div>
+ `).join("")||'<div class="empty">Customer မရှိသေးပါ</div>';
 }
-function getProducts(){try{return JSON.parse(localStorage.getItem(PRODUCTS_KEY)||"[]")}catch{return []}}
-function renderProducts(){
- const products=getProducts();
- el("productList").innerHTML=products.map((p,i)=>`<div class="product-card"><div style="font-size:24px">📦</div><b>${escapeHtml(p.name)}</b><div class="gold">${escapeHtml(p.price||"ဈေးနှုန်း မသတ်မှတ်ရသေးပါ")}</div><small>${escapeHtml(p.note||"")}</small><div style="margin-top:12px"><button class="action" onclick="deleteProduct(${i})">ဖျက်ရန်</button></div></div>`).join("")||'<div class="empty" style="grid-column:1/-1">ပစ္စည်းမရှိသေးပါ။ အပေါ်မှာ ထည့်နိုင်ပါတယ်။</div>';
+
+/* =========================================
+   PRODUCTS - POSTGRESQL DATABASE
+   ========================================= */
+
+// Database ထဲမှ Product အားလုံး ရယူခြင်း
+async function getProducts(){
+ const response=await fetch(apiUrl("/api/products"),{
+  method:"GET",
+  headers:{
+   "x-app-pin":PIN
+  }
+ });
+
+ if(response.status===401){
+  throw new Error("PIN မှားနေပါတယ်။");
+ }
+
+ if(!response.ok){
+  throw new Error("Products ရယူမရပါ။ HTTP "+response.status);
+ }
+
+ const data=await response.json();
+
+ return Array.isArray(data.products)?data.products:[];
 }
-function addProduct(){
+
+// Database ထဲရှိ Product များကို ပြသခြင်း
+async function renderProducts(){
+ const list=el("productList");
+
+ list.innerHTML=
+  '<div class="empty" style="grid-column:1/-1">Products ရယူနေသည်...</div>';
+
+ try{
+  const products=await getProducts();
+
+  list.innerHTML=products.map(p=>`
+   <div class="product-card">
+    <div style="font-size:24px">📦</div>
+    <b>${escapeHtml(p.name)}</b>
+    <div class="gold">
+     ${escapeHtml(p.price||"ဈေးနှုန်း မသတ်မှတ်ရသေးပါ")}
+    </div>
+    <small>${escapeHtml(p.note||"")}</small>
+    <div style="margin-top:12px">
+     <button class="action" onclick="deleteProduct(${Number(p.id)})">
+      ဖျက်ရန်
+     </button>
+    </div>
+   </div>
+  `).join("")||
+  '<div class="empty" style="grid-column:1/-1">ပစ္စည်းမရှိသေးပါ။ အပေါ်မှာ ထည့်နိုင်ပါတယ်။</div>';
+
+ }catch(error){
+  list.innerHTML=`
+   <div class="empty" style="grid-column:1/-1">
+    Products ရယူမရပါ။<br>
+    ${escapeHtml(error.message)}
+    <br><br>
+    <button class="action" onclick="renderProducts()">
+     ပြန်စမ်းမည်
+    </button>
+   </div>
+  `;
+ }
+}
+
+// Product အသစ်ကို PostgreSQL ထဲ သိမ်းခြင်း
+async function addProduct(){
  const name=el("productName").value.trim();
- if(!name){alert("ပစ္စည်းအမည် ထည့်ပါ");return}
- const products=getProducts();
- products.unshift({name,price:el("productPrice").value.trim(),note:el("productNote").value.trim()});
- localStorage.setItem(PRODUCTS_KEY,JSON.stringify(products));
- el("productName").value="";el("productPrice").value="";el("productNote").value="";
- renderProducts();alert("ပစ္စည်း သိမ်းပြီးပါပြီ။");
+ const price=el("productPrice").value.trim();
+ const note=el("productNote").value.trim();
+
+ if(!name){
+  alert("ပစ္စည်းအမည် ထည့်ပါ");
+  return;
+ }
+
+ const button=document.querySelector(
+  '#productsPage button[onclick="addProduct()"]'
+ );
+
+ if(button){
+  button.disabled=true;
+  button.textContent="သိမ်းဆည်းနေသည်...";
+ }
+
+ try{
+  const response=await fetch(apiUrl("/api/products"),{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "x-app-pin":PIN
+   },
+   body:JSON.stringify({
+    name:name,
+    price:price,
+    note:note
+   })
+  });
+
+  const data=await response.json().catch(()=>({}));
+
+  if(!response.ok){
+   throw new Error(data.error||"Product သိမ်းမရပါ။");
+  }
+
+  el("productName").value="";
+  el("productPrice").value="";
+  el("productNote").value="";
+
+  await renderProducts();
+
+  alert("Product ကို PostgreSQL Database ထဲ သိမ်းပြီးပါပြီ။");
+
+ }catch(error){
+  alert("သိမ်းမရပါ။ "+error.message);
+ }finally{
+  if(button){
+   button.disabled=false;
+   button.textContent="+ ပစ္စည်းထည့်မည်";
+  }
+ }
 }
-function deleteProduct(i){
- if(!confirm("ဒီပစ္စည်းကို ဖျက်မှာ သေချာပါသလား။"))return;
- const products=getProducts();products.splice(i,1);
- localStorage.setItem(PRODUCTS_KEY,JSON.stringify(products));renderProducts();
+
+// Database ထဲမှ Product ဖျက်ခြင်း
+async function deleteProduct(id){
+ if(!Number.isInteger(Number(id))||Number(id)<=0){
+  alert("Product ID မမှန်ပါ။");
+  return;
+ }
+
+ if(!confirm("ဒီပစ္စည်းကို Database ထဲမှ ဖျက်မှာ သေချာပါသလား။")){
+  return;
+ }
+
+ try{
+  const response=await fetch(
+   apiUrl("/api/products/"+encodeURIComponent(id)),
+   {
+    method:"DELETE",
+    headers:{
+     "x-app-pin":PIN
+    }
+   }
+  );
+
+  const data=await response.json().catch(()=>({}));
+
+  if(!response.ok){
+   throw new Error(data.error||"Product ဖျက်မရပါ။");
+  }
+
+  await renderProducts();
+
+  alert("Product ကို Database မှ ဖျက်ပြီးပါပြီ။");
+
+ }catch(error){
+  alert("ဖျက်မရပါ။ "+error.message);
+ }
 }
+
+/* =========================================
+   SETTINGS
+   ========================================= */
+
 async function openSettings(){
  const s=getLocalSettings();
+
  el("notifSoundToggle").checked=s.notifSound!==false;
  el("settingsModal").classList.add("open");
+
  try{
-  const r=await fetch(apiUrl("/api/settings"),{headers:{"x-app-pin":PIN}});
-  if(r.ok){const d=await r.json();el("autoReplyToggle").checked=!!d.autoReplyEnabled;el("autoReplyText").value=d.customReplyText||""}
+  const r=await fetch(apiUrl("/api/settings"),{
+   headers:{"x-app-pin":PIN}
+  });
+
+  if(r.ok){
+   const d=await r.json();
+   el("autoReplyToggle").checked=!!d.autoReplyEnabled;
+   el("autoReplyText").value=d.customReplyText||"";
+  }
  }catch{}
+
  checkServerStatus();
 }
-function closeSettings(){el("settingsModal").classList.remove("open")}
+
+function closeSettings(){
+ el("settingsModal").classList.remove("open");
+}
+
 async function saveSettings(){
  const autoReply=el("autoReplyToggle").checked;
  const replyText=el("autoReplyText").value;
  const notifSound=el("notifSoundToggle").checked;
- localStorage.setItem(SETTINGS_KEY,JSON.stringify({notifSound}));
+
+ localStorage.setItem(
+  SETTINGS_KEY,
+  JSON.stringify({notifSound})
+ );
+
  try{
-  const r=await fetch(apiUrl("/api/settings"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({autoReplyEnabled:autoReply,customReplyText:replyText})});
+  const r=await fetch(apiUrl("/api/settings"),{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "x-app-pin":PIN
+   },
+   body:JSON.stringify({
+    autoReplyEnabled:autoReply,
+    customReplyText:replyText
+   })
+  });
+
   if(!r.ok)throw Error("HTTP "+r.status);
-  closeSettings();alert("Settings သိမ်းပြီးပါပြီ။");
- }catch(e){alert("Settings သိမ်းမရသေးပါ။ "+e.message)}
+
+  closeSettings();
+  alert("Settings သိမ်းပြီးပါပြီ။");
+
+ }catch(e){
+  alert("Settings သိမ်းမရသေးပါ။ "+e.message);
+ }
 }
+
 async function checkServerStatus(){
  el("serverStatusText").textContent="စစ်ဆေးနေသည်...";
+
  try{
-  const r=await fetch(apiUrl("/api/chats"),{headers:{"x-app-pin":PIN}});
-  const status=r.ok?"Online":r.status===401?"PIN စစ်ဆေးရန်လိုသည်":"HTTP "+r.status;
+  const r=await fetch(apiUrl("/api/chats"),{
+   headers:{"x-app-pin":PIN}
+  });
+
+  const status=r.ok
+   ?"Online"
+   :r.status===401
+    ?"PIN စစ်ဆေးရန်လိုသည်"
+    :"HTTP "+r.status;
+
   el("serverStatusText").textContent=status;
   el("serverStatusMore").textContent=status;
+
  }catch{
   el("serverStatusText").textContent="Offline / Network error";
   el("serverStatusMore").textContent="Offline";
  }
 }
+
 function lockAppAgain(){
- PIN="";activeId=null;
+ PIN="";
+ activeId=null;
+
  el("appScreen").style.display="none";
  el("lockScreen").style.display="flex";
- el("pinInput").value="";el("lockError").textContent="";
+
+ el("pinInput").value="";
+ el("lockError").textContent="";
 }
+
 function requestNotifPermission(){
  if("Notification"in window&&Notification.permission==="default"){
-  Notification.requestPermission().then(p=>el("notifPermText").textContent="Notification: "+p).catch(()=>{});
+  Notification.requestPermission()
+   .then(p=>{
+    el("notifPermText").textContent="Notification: "+p;
+   })
+   .catch(()=>{});
  }
 }
+
 function checkNewMessages(){
  const next=new Map();
+
  for(const c of chats){
-  const ms=c.messages||[],last=ms[ms.length-1];
-  const sig=last?`${last.direction}:${last.text}:${ms.length}`:(c.lastMessage||"");
+  const ms=c.messages||[];
+  const last=ms[ms.length-1];
+
+  const sig=last
+   ?`${last.direction}:${last.text}:${ms.length}`
+   :(c.lastMessage||"");
+
   next.set(c.id,sig);
-  if(!isFirstLoad&&previousSnapshot.has(c.id)&&previousSnapshot.get(c.id)!==sig&&last?.direction==="incoming"&&c.id!==activeId)notifyIncoming(c);
+
+  if(
+   !isFirstLoad&&
+   previousSnapshot.has(c.id)&&
+   previousSnapshot.get(c.id)!==sig&&
+   last?.direction==="incoming"&&
+   c.id!==activeId
+  ){
+   notifyIncoming(c);
+  }
  }
- previousSnapshot=next;isFirstLoad=false;
+
+ previousSnapshot=next;
+ isFirstLoad=false;
 }
+
 function notifyIncoming(c){
  const s=getLocalSettings();
+
  if(s.notifSound!==false){
   try{
    navigator.vibrate?.([150,70,150]);
+
    const A=window.AudioContext||window.webkitAudioContext;
-   if(A){const x=new A(),o=x.createOscillator(),g=x.createGain();o.connect(g);g.connect(x.destination);o.frequency.value=820;g.gain.value=.06;o.start();setTimeout(()=>{o.stop();x.close()},160)}
+
+   if(A){
+    const x=new A();
+    const o=x.createOscillator();
+    const g=x.createGain();
+
+    o.connect(g);
+    g.connect(x.destination);
+
+    o.frequency.value=820;
+    g.gain.value=.06;
+
+    o.start();
+
+    setTimeout(()=>{
+     o.stop();
+     x.close();
+    },160);
+   }
   }catch{}
  }
+
  if("Notification"in window&&Notification.permission==="granted"){
-  try{new Notification(c.userName||"MRM Inbox",{body:c.lastMessage||"စာအသစ်ဝင်လာသည်"})}catch{}
+  try{
+   new Notification(c.userName||"MRM Inbox",{
+    body:c.lastMessage||"စာအသစ်ဝင်လာသည်"
+   });
+  }catch{}
  }
 }
+
 async function registerCapacitorPush(){
  try{
   const cap=window.Capacitor;
+
   if(!cap?.isNativePlatform?.())return;
+
   const platform=cap.getPlatform?.()||"android";
+
   let push=cap?.Plugins?.PushNotifications||window.PushNotifications;
-  if(!push&&cap?.registerPlugin)push=cap.registerPlugin("PushNotifications");
+
+  if(!push&&cap?.registerPlugin){
+   push=cap.registerPlugin("PushNotifications");
+  }
+
   if(!push?.requestPermissions)return;
+
   const perm=await push.requestPermissions();
+
   if(perm.receive!=="granted")return;
+
   await push.removeAllListeners?.();
+
   push.addListener("registration",async token=>{
    if(!token?.value||!PIN)return;
+
    try{
-    await fetch(apiUrl("/api/register-device"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({token:token.value,platform})});
+    await fetch(apiUrl("/api/register-device"),{
+     method:"POST",
+     headers:{
+      "Content-Type":"application/json",
+      "x-app-pin":PIN
+     },
+     body:JSON.stringify({
+      token:token.value,
+      platform
+     })
+    });
+
     el("notifPermText").textContent="Push: Registered";
+
    }catch{}
   });
-  push.addListener("registrationError",e=>el("notifPermText").textContent="Push error: "+(e.message||""));
+
+  push.addListener("registrationError",e=>{
+   el("notifPermText").textContent="Push error: "+(e.message||"");
+  });
+
   await push.register();
- }catch(e){el("notifPermText").textContent="Push: "+(e.message||"Unavailable")}
+
+ }catch(e){
+  el("notifPermText").textContent="Push: "+(e.message||"Unavailable");
+ }
 }
 </script>
 </body>
