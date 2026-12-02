@@ -239,7 +239,37 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div style="display:flex;gap:8px;justify-content:space-between"><button class="action" onclick="lockAppAgain()">🔒 Lock</button><button class="primary" onclick="saveSettings()">သိမ်းမည်</button></div>
  </div>
 </div>
+<div class="modal-backdrop" id="customerProfileModal">
+ <div class="modal">
+  <div class="modalhead">
+   Customer Profile
+   <button class="iconbtn" onclick="closeCustomerProfile()">✕</button>
+  </div>
 
+  <div><b id="profileCustomerName">Customer</b></div>
+
+  <div>
+   <label>ဖုန်းနံပါတ်</label>
+   <input class="field" id="profilePhone" placeholder="ဖုန်းနံပါတ်">
+  </div>
+
+  <div>
+   <label>Customer Level</label>
+   <select class="field" id="profileLevel">
+    <option value="ပုံမှန်">ပုံမှန်</option>
+    <option value="အရေးကြီး">အရေးကြီး</option>
+    <option value="VIP">VIP</option>
+   </select>
+  </div>
+
+  <div>
+   <label>မှတ်ချက်</label>
+   <textarea id="profileNotes" placeholder="ဖောက်သည်အကြောင်း မှတ်ချက်"></textarea>
+  </div>
+
+  <button class="primary" onclick="saveCustomerProfile()">သိမ်းမည်</button>
+ </div>
+</div>
 <script>
 const SERVER_URL="https://my-first-project-wzdb.onrender.com";
 const API_BASE=(location.protocol.startsWith("http")&&location.host)?"":SERVER_URL;
@@ -540,6 +570,68 @@ function renderCustomers(){
    <button class="action" onclick="editCustomer('${escapeHtml(c.id)}')">ပြင်ရန်</button>
   </div>
  `).join("")||'<div class="empty">Customer မရှိသေးပါ</div>';
+}
+let editingCustomerId = null;
+
+function editCustomer(id){
+ const c=chats.find(x=>String(x.id)===String(id));
+ if(!c)return;
+
+ editingCustomerId=String(c.id);
+ el("profileCustomerName").textContent=c.userName||"Customer";
+ el("profilePhone").value=c.phone||"";
+ el("profileNotes").value=c.notes||"";
+ el("profileLevel").value=c.customerLevel||"ပုံမှန်";
+ el("customerProfileModal").classList.add("open");
+}
+
+function closeCustomerProfile(){
+ el("customerProfileModal").classList.remove("open");
+ editingCustomerId=null;
+}
+
+async function saveCustomerProfile(){
+ if(!editingCustomerId)return;
+
+ const button=document.querySelector(
+  '#customerProfileModal button[onclick="saveCustomerProfile()"]'
+ );
+ if(button){
+  button.disabled=true;
+  button.textContent="သိမ်းနေသည်...";
+ }
+
+ try{
+  const r=await fetch(
+   apiUrl("/api/customers/"+encodeURIComponent(editingCustomerId)),
+   {
+    method:"PUT",
+    headers:{
+     "Content-Type":"application/json",
+     "x-app-pin":PIN
+    },
+    body:JSON.stringify({
+     phone:el("profilePhone").value.trim(),
+     notes:el("profileNotes").value.trim(),
+     customerLevel:el("profileLevel").value
+    })
+   }
+  );
+
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(data.error||"HTTP "+r.status);
+
+  await loadChats();
+  closeCustomerProfile();
+  alert("Customer Profile သိမ်းပြီးပါပြီ။");
+ }catch(e){
+  alert("သိမ်းမရပါ။ "+e.message);
+ }finally{
+  if(button){
+   button.disabled=false;
+   button.textContent="သိမ်းမည်";
+  }
+ }
 }
 /* =========================================
    PRODUCTS - POSTGRESQL DATABASE
