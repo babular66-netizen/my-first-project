@@ -748,8 +748,9 @@ app.put("/api/customers/:id", checkPin, async (req, res) => {
 app.get("/api/chats", checkPin, async (req, res) => {
   try {
     const convRes = await pool.query(`
-      SELECT id, platform, user_id, user_name, last_message, updated_at
-      FROM conversations
+      SELECT id, platform, user_id, user_name,
+       last_message, updated_at, phone, notes, customer_level
+FROM conversations
       ORDER BY updated_at DESC;
     `);
 
@@ -774,17 +775,20 @@ app.get("/api/chats", checkPin, async (req, res) => {
     }
 
     const list = convRes.rows.map((c) => ({
-      id: c.id,
-      platform: c.platform,
-      userId: c.user_id,
-      userName: c.user_name,
-      lastMessage: c.last_message,
-      updatedAt: new Date(c.updated_at).toISOString(),
-      messages: msgMap.get(c.id) || [],
-    }));
+  id: c.id,
+  platform: c.platform,
+  userId: c.user_id,
+  userName: c.user_name,
+  lastMessage: c.last_message,
+  updatedAt: new Date(c.updated_at).toISOString(),
+  phone: c.phone || "",
+  notes: c.notes || "",
+  customerLevel: c.customer_level || "ပုံမှန်",
+  messages: msgMap.get(c.id) || [],
+}));
 
-    res.json({ chats: list });
-  } catch (err) {
+res.json({ chats: list });
+       } catch (err) {
     console.error("Load chats error:", err);
     res.status(500).json({ error: err.message });
   }
