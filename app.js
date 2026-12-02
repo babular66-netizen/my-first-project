@@ -71,7 +71,6 @@ async function initDb() {
     );
   `);
 
-  // Products Database
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
       id SERIAL PRIMARY KEY,
@@ -94,6 +93,43 @@ async function getAppSettings() {
     autoReplyEnabled: Boolean(res.rows[0].auto_reply_enabled),
     customReplyText: String(res.rows[0].custom_reply_text || ""),
   };
+}
+
+// =====================================
+// MESSENGER CUSTOMER PROFILE NAME
+// =====================================
+
+async function getMessengerUserName(senderId) {
+  if (!PAGE_ACCESS_TOKEN) return null;
+
+  try {
+    const url = new URL(
+      `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(senderId)}`
+    );
+    url.searchParams.set("fields", "first_name,last_name");
+    url.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.warn(
+        "Messenger profile lookup unavailable:",
+        data.error?.message || response.status
+      );
+      return null;
+    }
+
+    const fullName = [
+      data.first_name,
+      data.last_name,
+    ].filter(Boolean).join(" ").trim();
+
+    return fullName || null;
+  } catch (err) {
+    console.error("Messenger profile lookup error:", err.message);
+    return null;
+  }
 }
 
 // --- FCM HTTP v1 Push Notification Helper ---
@@ -120,6 +156,11 @@ async function getFcmAccessToken() {
   }
 
   const sa = JSON.parse(FIREBASE_SERVICE_ACCOUNT_JSON);
+
+  if (!sa.client_email || !sa.private_key || !sa.project_id) {
+    throw new Error("Firebase service account JSON is missing required fields");
+  }
+
   const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64UrlEncode(
     JSON.stringify({
@@ -364,9 +405,12 @@ app.post("/webhook", async (req, res) => {
           const senderId = event.sender.id;
           const message = event.message.text;
 
+          const userName = await getMessengerUserName(senderId);
+
           await saveMessage({
             platform: "messenger",
             userId: senderId,
+            userName,
             direction: "incoming",
             text: message,
           });
