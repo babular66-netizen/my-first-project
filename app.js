@@ -131,7 +131,46 @@ console.log("MESSENGER PROFILE RESULT:", JSON.stringify(data));
     return null;
   }
 }
+// =====================================
+// REFRESH OLD MESSENGER CUSTOMER NAMES
+// =====================================
 
+async function refreshOldMessengerNames() {
+  try {
+    const result = await pool.query(`
+      SELECT user_id
+      FROM conversations
+      WHERE platform = 'messenger'
+        AND user_name LIKE 'MESSENGER User (%'
+      ORDER BY updated_at DESC
+      LIMIT 20;
+    `);
+
+    console.log(
+      `Checking ${result.rows.length} old Messenger customer(s)...`
+    );
+
+    for (const row of result.rows) {
+      const fullName = await getMessengerUserName(row.user_id);
+
+      if (fullName) {
+        await pool.query(
+          `UPDATE conversations
+           SET user_name = $1
+           WHERE id = $2`,
+          [fullName, `messenger:${row.user_id}`]
+        );
+
+        console.log(`Updated Messenger customer name: ${fullName}`);
+      }
+    }
+  } catch (err) {
+    console.error(
+      "Refresh old Messenger names error:",
+      err.message
+    );
+  }
+}
 // --- FCM HTTP v1 Push Notification Helper ---
 function base64UrlEncode(input) {
   return Buffer.from(input)
@@ -760,6 +799,7 @@ initDb()
   .then(() => {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Bot running on port ${PORT}`);
+refreshOldMessengerNames();
     });
   })
   .catch((err) => {
