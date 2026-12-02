@@ -111,7 +111,7 @@ async function getMessengerUserName(senderId) {
 
     const response = await fetch(url);
     const data = await response.json();
-
+console.log("MESSENGER PROFILE RESULT:", JSON.stringify(data));
     if (!response.ok) {
       console.warn(
         "Messenger profile lookup unavailable:",
