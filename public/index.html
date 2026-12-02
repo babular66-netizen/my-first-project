@@ -522,7 +522,9 @@ function renderCustomers(){
 
  const rows=chats.filter(c=>
   (c.userName||"").toLowerCase().includes(q)||
-  (c.platform||"").toLowerCase().includes(q)
+  (c.platform||"").toLowerCase().includes(q)||
+  (c.phone||"").toLowerCase().includes(q)||
+  (c.notes||"").toLowerCase().includes(q)
  );
 
  el("customerList").innerHTML=rows.map(c=>`
@@ -530,14 +532,15 @@ function renderCustomers(){
    <div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div>
    <div class="grow">
     <b>${escapeHtml(c.userName||"Customer")}</b>
-    <small>${escapeHtml(c.platform)} · ${escapeHtml(c.userId)}</small>
-    <small>${escapeHtml(c.lastMessage||"")}</small>
+    <small>${escapeHtml(c.platform||"")} · ${escapeHtml(c.userId||"")}</small>
+    <small>📞 ${escapeHtml(c.phone||"ဖုန်းနံပါတ် မရှိသေးပါ")}</small>
+    <small>⭐ ${escapeHtml(c.customerLevel||"ပုံမှန်")}</small>
+    <small>${escapeHtml(c.notes||"မှတ်ချက် မရှိသေးပါ")}</small>
    </div>
-   <button class="action" onclick="showPage('Inbox');openChat('${escapeHtml(c.id)}')">Chat</button>
+   <button class="action" onclick="editCustomer('${escapeHtml(c.id)}')">ပြင်ရန်</button>
   </div>
  `).join("")||'<div class="empty">Customer မရှိသေးပါ</div>';
 }
-
 /* =========================================
    PRODUCTS - POSTGRESQL DATABASE
    ========================================= */
