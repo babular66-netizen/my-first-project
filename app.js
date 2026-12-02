@@ -80,7 +80,15 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
-}
+  // Customer Profile columns
+  await pool.query(`
+    ALTER TABLE conversations
+    ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS customer_level TEXT NOT NULL DEFAULT 'ပုံမှန်';
+  `);
+}  
+
 
 async function getAppSettings() {
   const res = await pool.query(
