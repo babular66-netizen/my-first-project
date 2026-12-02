@@ -709,7 +709,42 @@ app.delete("/api/products/:id", checkPin, async (req, res) => {
   }
 });
 
-// Chats API
+// =====================================
+// CUSTOMER PROFILE API
+// =====================================
+
+app.put("/api/customers/:id", checkPin, async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    const phone = String(req.body?.phone ?? "").trim();
+    const notes = String(req.body?.notes ?? "").trim();
+    const customerLevel = String(req.body?.customerLevel ?? "ပုံမှန်").trim();
+
+    const allowedLevels = ["VIP", "အရေးကြီး", "ပုံမှန်"];
+
+    if (!allowedLevels.includes(customerLevel)) {
+      return res.status(400).json({ error: "Invalid customer level" });
+    }
+
+    const result = await pool.query(
+      `UPDATE conversations
+       SET phone = $1, notes = $2, customer_level = $3
+       WHERE id = $4
+       RETURNING id, phone, notes, customer_level;`,
+      [phone, notes, customerLevel, id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: "Customer not found" });
+    }
+
+    res.json({ ok: true, customer: result.rows[0] });
+  } catch (err) {
+    console.error("Update customer profile error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+//Chats API
 app.get("/api/chats", checkPin, async (req, res) => {
   try {
     const convRes = await pool.query(`
