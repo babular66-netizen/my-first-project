@@ -534,7 +534,7 @@ function renderMessages(){
     ontouchstart="this.dataset.pressTimer=setTimeout(()=>{openMessageMenu(${Number(m.id)});},700)"
     ontouchend="clearTimeout(this.dataset.pressTimer)"
     ontouchmove="clearTimeout(this.dataset.pressTimer)"
-    oncontextmenu="event.preventDefault();deleteMessage(${Number(m.id)})">
+    oncontextmenu="event.preventDefault();openMessageMenu(${Number(m.id)})">
     ${escapeHtml(m.text)}
   </div>
 `).join("");
