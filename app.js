@@ -894,53 +894,6 @@ app.delete("/api/chats/:id", checkPin, async (req, res) => {
   }
 });
 
-// Delete one message
-app.delete("/api/messages/:id", checkPin, async (req, res) => {
-  const messageId = Number(req.params.id);
-
-  if (!Number.isInteger(messageId) || messageId <= 0) {
-    return res.status(400).json({ error: "Invalid message ID" });
-  }
-
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-
-    const deleted = await client.query(
-      "DELETE FROM messages WHERE id = $1 RETURNING conversation_id",
-      [messageId]
-    );
-
-    if (deleted.rowCount === 0) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Message not found" });
-    }
-
-    const conversationId = deleted.rows[0].conversation_id;
-
-    const last = await client.query(
-      "SELECT text FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1",
-      [conversationId]
-    );
-
-    await client.query(
-      "UPDATE conversations SET last_message = $1, updated_at = NOW() WHERE id = $2",
-      [last.rows[0]?.text || "", conversationId]
-    );
-
-    await client.query("COMMIT");
-
-    res.json({ ok: true });
-  } catch (err) {
-    await client.query("ROLLBACK");
-    console.error("Delete one message error:", err);
-    res.status(500).json({ error: err.message });
-  } finally {
-    client.release();
-  }
-});
-
 // Send Message API
 app.post("/api/send", checkPin, async (req, res) => {
   const { platform, userId, text } = req.body;
