@@ -489,6 +489,42 @@ function renderMessages(){
  markRead(c);
 }
 
+async function deleteMessage(id){
+ if(!Number.isInteger(Number(id))||Number(id)<=0){
+  alert("Message ID မမှန်ပါ။");
+  return;
+ }
+
+ if(!confirm("ဒီစာတစ်စောင်ကို ဖျက်မှာ သေချာပါသလား။")){
+  return;
+ }
+
+ try{
+  const r=await fetch(
+   apiUrl("/api/messages/"+encodeURIComponent(id)),
+   {
+    method:"DELETE",
+    headers:{
+     "x-app-pin":PIN
+    }
+   }
+  );
+
+  const data=await r.json().catch(()=>({}));
+
+  if(!r.ok){
+   throw Error(data.error||"HTTP "+r.status);
+  }
+
+  await loadChats();
+
+  alert("စာတစ်စောင် ဖျက်ပြီးပါပြီ။");
+
+ }catch(e){
+  alert("စာဖျက်မရပါ။ "+e.message);
+ }
+}
+
 async function sendReply(){
  if(isSending)return;
 
