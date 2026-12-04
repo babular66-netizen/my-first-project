@@ -598,7 +598,33 @@ alert("စာတစ်စောင် ဖျက်ပြီးပါပြီ။
 }
 
 }
+async function deleteChat(id){
+ if(!id)return;
 
+ if(!confirm("ဒီစကားပြောခန်းတစ်ခုလုံးကို ဖျက်မှာ သေချာပါသလား။")){
+  return;
+ }
+
+ try{
+  const r=await fetch(
+   apiUrl("/api/chats/"+encodeURIComponent(id)),
+   {
+    method:"DELETE",
+    headers:{"x-app-pin":PIN}
+   }
+  );
+
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(data.error||"HTTP "+r.status);
+
+  activeId=null;
+  el("chatView").classList.remove("open");
+  await loadChats();
+  alert("စကားပြောခန်းကို ဖျက်ပြီးပါပြီ။");
+ }catch(e){
+  alert("စကားပြောခန်း ဖျက်မရပါ။ "+e.message);
+ }
+}
 async function sendReply(){
  if(isSending)return;
 
