@@ -755,9 +755,9 @@ FROM conversations
     `);
 
     const msgRes = await pool.query(`
-      SELECT conversation_id, direction, text, created_at
-      FROM messages
-      ORDER BY id ASC;
+      SELECT id, conversation_id, direction, text, created_at
+FROM messages
+ORDER BY id ASC;
     `);
 
     const msgMap = new Map();
@@ -768,10 +768,11 @@ FROM conversations
       }
 
       msgMap.get(m.conversation_id).push({
-        direction: m.direction,
-        text: m.text,
-        time: new Date(m.created_at).toISOString(),
-      });
+  id: m.id,
+  direction: m.direction,
+  text: m.text,
+  time: new Date(m.created_at).toISOString(),
+});  
     }
 
     const list = convRes.rows.map((c) => ({
