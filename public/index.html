@@ -333,7 +333,7 @@ const apiUrl=p=>API_BASE+p;
 
 let PIN="",filter="all",chats=[],activeId=null,isSending=false,isFirstLoad=true;
 let previousSnapshot=new Map();
-
+let selectedMessageId=null;
 const SETTINGS_KEY="mrm_inbox_settings_v1";
 const READ_KEY="mrm_inbox_read_counts_v1";
 
@@ -543,16 +543,26 @@ function renderMessages(){
 
  markRead(c);
 }
-function openMessageMenu(id) {
-  const choice = prompt(
-    "1 = ဒီစာတစ်စောင်ဖျက်မည်\n2 = စကားပြောခန်းတစ်ခုလုံးဖျက်မည်\n0 = မလုပ်တော့ပါ"
-  );
+function openMessageMenu(id){
+ selectedMessageId=Number(id);
+ el("messageActionModal").classList.add("open");
+}
 
-  if (choice === "1") {
-    deleteMessage(id);
-  } else if (choice === "2") {
-    deleteChat(activeId);
-  }
+function closeMessageMenu(){
+ el("messageActionModal").classList.remove("open");
+ selectedMessageId=null;
+}
+
+function chooseDeleteMessage(){
+ const id=selectedMessageId;
+ closeMessageMenu();
+ if(id)deleteMessage(id);
+}
+
+function chooseDeleteChat(){
+ const id=activeId;
+ closeMessageMenu();
+ if(id)deleteChat(id);
 }
 async function deleteMessage(id){
  if(!Number.isInteger(Number(id))||Number(id)<=0){
@@ -576,18 +586,17 @@ async function deleteMessage(id){
   );
 
   const data=await r.json().catch(()=>({}));
+if(!r.ok){
+ throw Error(data.error||"HTTP "+r.status);
+}
 
-  if(!r.ok){
-   throw Error(data.error||"HTTP "+r.status);
-  }
+await loadChats();
+alert("စာတစ်စောင် ဖျက်ပြီးပါပြီ။");
 
-  await loadChats();
+}catch(e){
+ alert("ဖျက်မရပါ။ "+e.message);
+}
 
-  alert("စာတစ်စောင် ဖျက်ပြီးပါပြီ။");
-
- }catch(e){
-  alert("စာဖျက်မရပါ။ "+e.message);
- }
 }
 
 async function sendReply(){
