@@ -304,6 +304,28 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button class="primary" onclick="saveCustomerProfile()">သိမ်းမည်</button>
  </div>
 </div>
+<div class="modal-backdrop" id="messageActionModal">
+ <div class="modal">
+  <div class="modalhead">
+   စာစီမံရန်
+   <button class="iconbtn" onclick="closeMessageMenu()">✕</button>
+  </div>
+  <div class="message-actions">
+   <button class="message-action-btn delete" onclick="chooseDeleteMessage()">
+    🗑️
+    <small>စာတစ်စောင်</small>
+   </button>
+   <button class="message-action-btn" onclick="chooseDeleteChat()">
+    💬
+    <small>စကားပြောခန်း</small>
+   </button>
+   <button class="message-action-btn cancel" onclick="closeMessageMenu()">
+    ✕
+    <small>မလုပ်တော့</small>
+   </button>
+  </div>
+ </div>
+</div>
 <script>
 const SERVER_URL="https://my-first-project-wzdb.onrender.com";
 const API_BASE=(location.protocol.startsWith("http")&&location.host)?"":SERVER_URL;
