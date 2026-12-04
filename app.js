@@ -795,6 +795,105 @@ res.json({ chats: list });
   }
 });
 
+// Delete one message
+app.delete("/api/messages/:id", checkPin, async (req, res) => {
+  const messageId = Number(req.params.id);
+
+  if (!Number.isInteger(messageId) || messageId <= 0) {
+    return res.status(400).json({ error: "Invalid message ID" });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const deleted = await client.query(
+      "DELETE FROM messages WHERE id = $1 RETURNING conversation_id",
+      [messageId]
+    );
+
+    if (deleted.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Message not found" });
+    }
+
+    const conversationId = deleted.rows[0].conversation_id;
+
+    await client.query(`
+      UPDATE conversations
+      SET
+        last_message = COALESCE(
+          (SELECT text FROM messages
+           WHERE conversation_id = $1
+           ORDER BY id DESC LIMIT 1), ''
+        ),
+        updated_at = COALESCE(
+          (SELECT created_at FROM messages
+           WHERE conversation_id = $1
+           ORDER BY id DESC LIMIT 1), NOW()
+        )
+      WHERE id = $1
+    `, [conversationId]);
+
+    await client.query("COMMIT");
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("Delete message error:", err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Delete all messages of one customer conversation
+app.delete("/api/chats/:id/messages", checkPin, async (req, res) => {
+  const conversationId = req.params.id;
+
+  try {
+    const result = await pool.query(`
+      UPDATE conversations
+      SET last_message = '', updated_at = NOW()
+      WHERE id = $1
+      RETURNING id
+    `, [conversationId]);
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Conversation not found" });
+    }
+
+    await pool.query(
+      "DELETE FROM messages WHERE conversation_id = $1",
+      [conversationId]
+    );
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Delete all messages error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete entire conversation and its messages
+app.delete("/api/chats/:id", checkPin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      "DELETE FROM conversations WHERE id = $1 RETURNING id",
+      [req.params.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Conversation not found" });
+    }
+
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Delete conversation error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Send Message API
 app.post("/api/send", checkPin, async (req, res) => {
   const { platform, userId, text } = req.body;
