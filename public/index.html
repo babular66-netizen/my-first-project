@@ -102,6 +102,40 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .settingrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
 .settingrow small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .modal textarea{width:100%;min-height:100px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;color:white}
+
+/* Message Action Menu */
+.message-actions{
+ display:flex;
+ justify-content:center;
+ gap:22px;
+ padding:18px 8px;
+}
+.message-action-btn{
+ width:76px;
+ height:76px;
+ border-radius:18px;
+ border:1px solid var(--line);
+ background:var(--panel2);
+ color:white;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:7px;
+ font-size:25px;
+}
+.message-action-btn small{
+ font-size:10px;
+ color:var(--muted);
+}
+.message-action-btn.delete{
+ color:var(--red);
+ border-color:#ed647855;
+}
+.message-action-btn.cancel{
+ color:var(--muted);
+}
+
 @media(min-width:850px){
  .bottom-nav{width:76px;height:auto;flex-direction:column;justify-content:flex-start;padding:18px 0;gap:24px;border-top:0;border-right:1px solid var(--line)}
  .main{flex-direction:row}
