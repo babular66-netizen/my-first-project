@@ -472,15 +472,14 @@ function renderMessages(){
  const wasBottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;
 
  box.innerHTML=(c.messages||[]).map(m => `
-  <div style="display:flex;align-items:center;gap:6px;margin:6px 0;">
-    <div class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}" style="flex:1;">
-      ${escapeHtml(m.text)}
-    </div>
-    <button type="button"
-      onclick="deleteMessage(${Number(m.id)})"
-      style="padding:5px 8px;background:#b83232;color:white;border:0;border-radius:6px;">
-      ဖျက်
-    </button>
+  <div
+    class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}"
+    style="margin:6px 0; user-select:none; -webkit-user-select:none;"
+    ontouchstart="this.dataset.pressTimer=setTimeout(()=>{deleteMessage(${Number(m.id)});},700)"
+    ontouchend="clearTimeout(this.dataset.pressTimer)"
+    ontouchmove="clearTimeout(this.dataset.pressTimer)"
+    oncontextmenu="event.preventDefault();deleteMessage(${Number(m.id)})">
+    ${escapeHtml(m.text)}
   </div>
 `).join("");
 
