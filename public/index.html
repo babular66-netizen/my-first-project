@@ -475,7 +475,7 @@ function renderMessages(){
   <div
     class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}"
     style="margin:6px 0; user-select:none; -webkit-user-select:none;"
-    ontouchstart="this.dataset.pressTimer=setTimeout(()=>{deleteMessage(${Number(m.id)});},700)"
+    ontouchstart="this.dataset.pressTimer=setTimeout(()=>{openMessageMenu(${Number(m.id)});},700)"
     ontouchend="clearTimeout(this.dataset.pressTimer)"
     ontouchmove="clearTimeout(this.dataset.pressTimer)"
     oncontextmenu="event.preventDefault();deleteMessage(${Number(m.id)})">
@@ -487,7 +487,17 @@ function renderMessages(){
 
  markRead(c);
 }
+function openMessageMenu(id) {
+  const choice = prompt(
+    "1 = ဒီစာတစ်စောင်ဖျက်မည်\n2 = စကားပြောခန်းတစ်ခုလုံးဖျက်မည်\n0 = မလုပ်တော့ပါ"
+  );
 
+  if (choice === "1") {
+    deleteMessage(id);
+  } else if (choice === "2") {
+    deleteChat(activeId);
+  }
+}
 async function deleteMessage(id){
  if(!Number.isInteger(Number(id))||Number(id)<=0){
   alert("Message ID မမှန်ပါ။");
