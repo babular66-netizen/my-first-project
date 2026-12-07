@@ -191,7 +191,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <div class="quick-grid">
   <button class="quick" onclick="showPage('Inbox')"><span>💬</span><b>Open Inbox</b><small class="status">Customer စာများကြည့်ရန်</small></button>
   <button class="quick" onclick="showPage('Customers')"><span>👥</span><b>Customers</b><small class="status">ဖောက်သည်များကြည့်ရန်</small></button>
-  <button class="quick" onclick="showPage('Products')"><span>📦</span><b>Products</b><small class="status">ကုန်ပစ္စည်းစာရင်း</small></button>
+  
+<button class="quick" onclick="showPage('Products')"><span>📦</span><b>အဖွဲ့ဝင်ဝန်ဆောင်မှု</b><small class="status">အဖွဲ့ဝင်ဝန်ဆောင်မှုစာရင်း</small></button>
+
   <button class="quick" onclick="openSettings()"><span>⚙️</span><b>Settings</b><small class="status">Auto Reply ပြင်ရန်</small></button>
  </div>
  <div class="section-title">Recent Conversations</div>
@@ -228,20 +230,21 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <div class="panel" id="customerList"><div class="empty">Customer မရှိသေးပါ</div></div>
 </section>
 
+
 <section class="page" id="productsPage">
- <h2 class="page-title">Products <span class="gold">✦</span></h2>
- <div class="page-sub">ကုန်ပစ္စည်းနှင့် ဝန်ဆောင်မှုစာရင်း</div>
+ <h2 class="page-title">အဖွဲ့ဝင်ဝန်ဆောင်မှုစာရင်း <span class="gold">✦</span></h2>
+ <div class="page-sub">အဖွဲ့ဝင်ဝန်ဆောင်မှုစာရင်း</div>
  <div class="panel" style="margin-bottom:14px">
-  <b>ပစ္စည်းအသစ်ထည့်ရန်</b>
-  <input class="field" id="productName" placeholder="ပစ္စည်းအမည်" style="margin-top:12px">
-  <input class="field" id="productPrice" placeholder="ဈေးနှုန်း" inputmode="decimal" style="margin-top:9px">
-  <textarea class="field" id="productNote" placeholder="အကြောင်းအရာ / မှတ်ချက်" style="margin-top:9px;min-height:65px"></textarea>
-  <button class="primary" style="margin-top:10px;width:100%" onclick="addProduct()">+ ပစ္စည်းထည့်မည်</button>
+  <b>အဖွဲ့ဝင်အသစ်ထည့်ရန်</b>
+  <input class="field" id="productName" placeholder="အဖွဲ့ဝင်နာမည်" style="margin-top:12px">
+  <input class="field" id="productPrice" placeholder="အသင်းဝင်ကြေး" inputmode="decimal" style="margin-top:9px">
+  <textarea class="field" id="productNote" placeholder="အသေးစိတ်အကြောင်းအရာ" style="margin-top:9px;min-height:65px"></textarea>
+  <button class="primary" style="margin-top:10px;width:100%" onclick="addProduct()">+ အဖွဲ့ဝင်ထည့်မည်</button>
  </div>
  <div class="product-grid" id="productList"></div>
 </section>
 
-<section class="page" id="morePage">
+ <section class="page" id="morePage">
  <h2 class="page-title">More <span class="gold">✦</span></h2>
  <div class="page-sub">App နှင့် Account စီမံခန့်ခွဲမှု</div>
  <div class="panel">
@@ -257,7 +260,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <button class="navitem active" data-page="Home" onclick="showPage('Home',this)"><span>⌂</span><span>Home</span></button>
  <button class="navitem" data-page="Inbox" onclick="showPage('Inbox',this)"><span>▣</span><span>Inbox</span></button>
  <button class="navitem" data-page="Customers" onclick="showPage('Customers',this)"><span>♙</span><span>Customers</span></button>
- <button class="navitem" data-page="Products" onclick="showPage('Products',this)"><span>▤</span><span>Products</span></button>
+ 
+<button class="navitem" data-page="Products" onclick="showPage('Products',this)"><span>▤</span><span>အဖွဲ့ဝင်ဝန်ဆောင်မှု</span></button>
+
  <button class="navitem" data-page="More" onclick="showPage('More',this)"><span>☰</span><span>More</span></button>
 </nav>
 </div>
@@ -778,11 +783,12 @@ async function saveCustomerProfile(){
   }
  }
 }
+
 /* =========================================
-   PRODUCTS - POSTGRESQL DATABASE
+   MEMBER SERVICES - POSTGRESQL DATABASE
    ========================================= */
 
-// Database ထဲမှ Product အားလုံး ရယူခြင်း
+// Database ထဲမှ အဖွဲ့ဝင်စာရင်း ရယူခြင်း
 async function getProducts(){
  const response=await fetch(apiUrl("/api/products"),{
   method:"GET",
@@ -796,7 +802,7 @@ async function getProducts(){
  }
 
  if(!response.ok){
-  throw new Error("Products ရယူမရပါ။ HTTP "+response.status);
+  throw new Error("အဖွဲ့ဝင်စာရင်း ရယူမရပါ။ HTTP "+response.status);
  }
 
  const data=await response.json();
@@ -804,12 +810,12 @@ async function getProducts(){
  return Array.isArray(data.products)?data.products:[];
 }
 
-// Database ထဲရှိ Product များကို ပြသခြင်း
+// Database ထဲရှိ အဖွဲ့ဝင်များကို ပြသခြင်း
 async function renderProducts(){
  const list=el("productList");
 
  list.innerHTML=
-  '<div class="empty" style="grid-column:1/-1">Products ရယူနေသည်...</div>';
+  '<div class="empty" style="grid-column:1/-1">အဖွဲ့ဝင်စာရင်း ရယူနေသည်...</div>';
 
  try{
   const products=await getProducts();
@@ -819,7 +825,7 @@ async function renderProducts(){
     <div style="font-size:24px">📦</div>
     <b>${escapeHtml(p.name)}</b>
     <div class="gold">
-     ${escapeHtml(p.price||"ဈေးနှုန်း မသတ်မှတ်ရသေးပါ")}
+     ${escapeHtml(p.price||"အသင်းဝင်ကြေး မသတ်မှတ်ရသေးပါ")}
     </div>
     <small>${escapeHtml(p.note||"")}</small>
     <div style="margin-top:12px">
@@ -829,12 +835,12 @@ async function renderProducts(){
     </div>
    </div>
   `).join("")||
-  '<div class="empty" style="grid-column:1/-1">ပစ္စည်းမရှိသေးပါ။ အပေါ်မှာ ထည့်နိုင်ပါတယ်။</div>';
+  '<div class="empty" style="grid-column:1/-1">အဖွဲ့ဝင်မရှိသေးပါ။ အပေါ်မှာ ထည့်နိုင်ပါတယ်။</div>';
 
  }catch(error){
   list.innerHTML=`
    <div class="empty" style="grid-column:1/-1">
-    Products ရယူမရပါ။<br>
+    အဖွဲ့ဝင်စာရင်း ရယူမရပါ။<br>
     ${escapeHtml(error.message)}
     <br><br>
     <button class="action" onclick="renderProducts()">
@@ -845,14 +851,14 @@ async function renderProducts(){
  }
 }
 
-// Product အသစ်ကို PostgreSQL ထဲ သိမ်းခြင်း
+// အဖွဲ့ဝင်အသစ်ကို PostgreSQL ထဲ သိမ်းခြင်း
 async function addProduct(){
  const name=el("productName").value.trim();
  const price=el("productPrice").value.trim();
  const note=el("productNote").value.trim();
 
  if(!name){
-  alert("ပစ္စည်းအမည် ထည့်ပါ");
+  alert("အဖွဲ့ဝင်နာမည် ထည့်ပါ");
   return;
  }
 
@@ -882,7 +888,7 @@ async function addProduct(){
   const data=await response.json().catch(()=>({}));
 
   if(!response.ok){
-   throw new Error(data.error||"Product သိမ်းမရပါ။");
+   throw new Error(data.error||"အဖွဲ့ဝင် သိမ်းမရပါ။");
   }
 
   el("productName").value="";
@@ -891,26 +897,26 @@ async function addProduct(){
 
   await renderProducts();
 
-  alert("Product ကို PostgreSQL Database ထဲ သိမ်းပြီးပါပြီ။");
+  alert("အဖွဲ့ဝင်အချက်အလက်ကို Database ထဲ သိမ်းပြီးပါပြီ။");
 
  }catch(error){
   alert("သိမ်းမရပါ။ "+error.message);
  }finally{
   if(button){
    button.disabled=false;
-   button.textContent="+ ပစ္စည်းထည့်မည်";
+   button.textContent="+ အဖွဲ့ဝင်ထည့်မည်";
   }
  }
 }
 
-// Database ထဲမှ Product ဖျက်ခြင်း
+// Database ထဲမှ အဖွဲ့ဝင်ဖျက်ခြင်း
 async function deleteProduct(id){
  if(!Number.isInteger(Number(id))||Number(id)<=0){
-  alert("Product ID မမှန်ပါ။");
+  alert("အဖွဲ့ဝင် ID မမှန်ပါ။");
   return;
  }
 
- if(!confirm("ဒီပစ္စည်းကို Database ထဲမှ ဖျက်မှာ သေချာပါသလား။")){
+ if(!confirm("ဒီအဖွဲ့ဝင်ကို Database ထဲမှ ဖျက်မှာ သေချာပါသလား။")){
   return;
  }
 
@@ -928,12 +934,12 @@ async function deleteProduct(id){
   const data=await response.json().catch(()=>({}));
 
   if(!response.ok){
-   throw new Error(data.error||"Product ဖျက်မရပါ။");
+   throw new Error(data.error||"အဖွဲ့ဝင် ဖျက်မရပါ။");
   }
 
   await renderProducts();
 
-  alert("Product ကို Database မှ ဖျက်ပြီးပါပြီ။");
+  alert("အဖွဲ့ဝင်ကို Database မှ ဖျက်ပြီးပါပြီ။");
 
  }catch(error){
   alert("ဖျက်မရပါ။ "+error.message);
