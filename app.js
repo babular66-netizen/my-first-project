@@ -423,6 +423,117 @@ function getAutoReply(messageText = "", customReplyText = "") {
   );
 }
 
+
+// =====================================
+// MRM INBOX AI - MESSENGER
+// =====================================
+
+async function getMessengerAIReply(senderId, messageText) {
+  if (!process.env.OPENROUTER_API_KEY) {
+    console.log("AI: OPENROUTER_API_KEY is missing");
+    return null;
+  }
+
+  try {
+    // Get verified products from database
+    const productResult = await pool.query(
+      `SELECT name, price, note FROM products ORDER BY id DESC LIMIT 50`
+    );
+
+    const products = productResult.rows;
+
+    // Get recent conversation history
+    const historyResult = await pool.query(
+      `SELECT direction, text
+       FROM messages
+       WHERE conversation_id = $1
+       ORDER BY id DESC
+       LIMIT 12`,
+      [`messenger:${senderId}`]
+    );
+
+    const history = historyResult.rows.reverse();
+
+    const businessInfo = `
+MRM Online Marketing verified information:
+
+Training period: 2 days (Free)
+M1: 27,000 MMK, daily income 900 MMK
+M2: 120,000 MMK, daily income 4,000 MMK
+M3: 400,000 MMK, daily income 13,500 MMK
+M4: 800,000 MMK, daily income 28,000 MMK
+Employment period: 1 year
+
+Telegram Admin: ${TELEGRAM_HANDLE}
+Telegram Link: ${TELEGRAM_LINK}
+
+Products in database:
+${JSON.stringify(products)}
+`;
+
+    const systemPrompt = `
+You are MRM INBOX AI customer support assistant.
+
+Your main job is to understand and answer customer questions helpfully.
+
+Rules:
+- Reply in the same language as the customer.
+- Use a friendly, natural and respectful tone.
+- Remember the recent conversation context.
+- Ask about customer needs when clarification is necessary.
+- Use only the verified business and product information provided.
+- Never invent product names, prices, income, promises or policies.
+- If information is missing or uncertain, politely say so and direct the customer to Admin.
+- Do not invent answers.
+- Keep replies clear and concise.
+
+Verified information:
+${businessInfo}
+`;
+
+    const response = await fetch(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+          "X-Title": "MRM INBOX AI"
+        },
+        body: JSON.stringify({
+          model: "openrouter/free",
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...history.map((item) => ({
+              role: item.direction === "incoming" ? "user" : "assistant",
+              content: item.text
+            }))
+          ],
+          temperature: 0.4,
+          max_tokens: 500
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("OpenRouter error:", data);
+      return null;
+    }
+
+    const reply = data.choices?.[0]?.message?.content;
+
+    return typeof reply === "string" && reply.trim()
+      ? reply.trim()
+      : null;
+
+  } catch (err) {
+    console.error("Messenger AI error:", err.message);
+    return null;
+  }
+}
+
 // Messenger Webhook Verification
 app.get("/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
@@ -505,8 +616,54 @@ async function sendMessengerText(recipientId, text) {
   return result;
 }
 
+
 async function sendReply(senderId, message, customReplyText = "") {
-  const reply = getAutoReply(message, customReplyText);
+  const text = String(message || "").trim().toLowerCase();
+
+  const adminKeywords = [
+    "admin", "လူ", "ဆက်သွယ်", "ဖုန်း",
+    "contact", "human", "support", "viber",
+    "telegram", "tg", "တယ်လီဂရမ်", "လင့်", "username"
+  ];
+
+  const priceKeywords = [
+    "ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး",
+    "price", "cost", "ဘယ်လောက်", "ဝင်ငွေ",
+    "m1", "m2", "m3", "m4", "level"
+  ];
+
+  const serviceKeywords = [
+    "ဝန်ဆောင်မှု", "service", "services",
+    "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်",
+    "free", "သက်တမ်း", "ဝန်ထမ်း"
+  ];
+
+  const greetingKeywords = [
+    "မင်္ဂလာပါ", "mingalarpar", "hello",
+    "hi", "hey", "ဟယ်လို", "မင်္ဂလာ"
+  ];
+
+  const hasKeyword = (words) =>
+    words.some((word) => text.includes(word));
+
+  let reply;
+
+  if (customReplyText && customReplyText.trim()) {
+    reply = customReplyText.trim();
+  } else if (
+    hasKeyword(adminKeywords) ||
+    hasKeyword(priceKeywords) ||
+    hasKeyword(serviceKeywords) ||
+    hasKeyword(greetingKeywords)
+  ) {
+    reply = getAutoReply(message, "");
+  } else {
+    reply = await getMessengerAIReply(senderId, message);
+    if (!reply) {
+      reply = getAutoReply(message, "");
+    }
+  }
+
   await sendMessengerText(senderId, reply);
 
   await saveMessage({
@@ -516,6 +673,7 @@ async function sendReply(senderId, message, customReplyText = "") {
     text: reply,
   });
 }
+
 
 // Telegram Webhook
 app.post("/tg-webhook", async (req, res) => {
