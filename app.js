@@ -516,18 +516,24 @@ ${businessInfo}
       }
     );
 
-    const data = await response.json();
+    
+const data = await response.json();
 
-    if (!response.ok) {
-      console.error("OpenRouter error:", data);
-      return null;
-    }
+console.log("MRM AI: OpenRouter HTTP status:", response.status);
 
-    const reply = data.choices?.[0]?.message?.content;
+if (!response.ok) {
+  console.error("OpenRouter error:", data);
+  return null;
+}
 
-    return typeof reply === "string" && reply.trim()
-      ? reply.trim()
-      : null;
+const reply = data.choices?.[0]?.message?.content;
+
+console.log("MRM AI: Reply received:", Boolean(reply));
+
+return typeof reply === "string" && reply.trim()
+  ? reply.trim()
+  : null;
+
 
   } catch (err) {
     console.error("Messenger AI error:", err.message);
