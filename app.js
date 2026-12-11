@@ -616,52 +616,43 @@ async function sendMessengerText(recipientId, text) {
   return result;
 }
 
-
 async function sendReply(senderId, message, customReplyText = "") {
   const text = String(message || "").trim().toLowerCase();
 
-  const adminKeywords = [
-    "admin", "လူ", "ဆက်သွယ်", "ဖုန်း",
-    "contact", "human", "support", "viber",
-    "telegram", "tg", "တယ်လီဂရမ်", "လင့်", "username"
-  ];
-
-  const priceKeywords = [
-    "ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး",
-    "price", "cost", "ဘယ်လောက်", "ဝင်ငွေ",
-    "m1", "m2", "m3", "m4", "level"
-  ];
-
-  const serviceKeywords = [
-    "ဝန်ဆောင်မှု", "service", "services",
-    "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်",
-    "free", "သက်တမ်း", "ဝန်ထမ်း"
-  ];
-
   const greetingKeywords = [
-    "မင်္ဂလာပါ", "mingalarpar", "hello",
-    "hi", "hey", "ဟယ်လို", "မင်္ဂလာ"
+    "မင်္ဂလာပါ",
+    "mingalarpar",
+    "hello",
+    "hi",
+    "hey",
+    "ဟယ်လို",
+    "မင်္ဂလာ"
   ];
 
-  const hasKeyword = (words) =>
-    words.some((word) => text.includes(word));
+  const hasGreeting =
+  ["hi", "hey"].some((word) =>
+    new RegExp(`(^|\\s)${word}($|\\s|[!,.?])`).test(text)
+  ) ||
+  [
+    "မင်္ဂလာပါ",
+    "mingalarpar",
+    "hello",
+    "ဟယ်လို",
+    "မင်္ဂလာ"
+  ].some((word) => text.includes(word));
 
   let reply;
 
-  if (
-  hasKeyword(adminKeywords) ||
-  hasKeyword(priceKeywords) ||
-  hasKeyword(serviceKeywords) ||
-  hasKeyword(greetingKeywords)
-) {
-  reply = getAutoReply(message, "");
-} else {
-  reply = await getMessengerAIReply(senderId, message);
+  if (hasGreeting) {
+    reply = getAutoReply(message, "");
+  } else {
+    reply = await getMessengerAIReply(senderId, message);
 
-  if (!reply) {
-    reply = customReplyText.trim() || getAutoReply(message, "");
+    if (!reply) {
+      reply = String(customReplyText || "").trim()
+        || getAutoReply(message, "");
+    }
   }
-}
 
   await sendMessengerText(senderId, reply);
 
@@ -673,8 +664,7 @@ async function sendReply(senderId, message, customReplyText = "") {
   });
 }
 
-
-// Telegram Webhook
+//Telegram Webhook
 app.post("/tg-webhook", async (req, res) => {
   res.sendStatus(200);
 
