@@ -435,6 +435,7 @@ async function getMessengerAIReply(senderId, messageText) {
   }
 
   try {
+console.log("MRM AI: Request started. API key exists:", Boolean(process.env.OPENROUTER_API_KEY));
     // Get verified products from database
     const productResult = await pool.query(
       `SELECT name, price, note FROM products ORDER BY id DESC LIMIT 50`
