@@ -517,6 +517,7 @@ ${businessInfo}
     );
 
     
+
 const data = await response.json();
 
 console.log("MRM AI: OpenRouter HTTP status:", response.status);
@@ -526,13 +527,36 @@ if (!response.ok) {
   return null;
 }
 
-const reply = data.choices?.[0]?.message?.content;
+const choice = data.choices?.[0];
+const message = choice?.message;
+let reply = message?.content;
+
+// စာသားအဖြေက array ပုံစံဖြစ်လာလျှင်လည်း ဖတ်နိုင်ရန်
+if (Array.isArray(reply)) {
+  reply = reply
+    .map((item) => typeof item === "string" ? item : item?.text || "")
+    .join("");
+}
+
+// API က ဘယ်ပုံစံနဲ့ ပြန်လာသလဲ စစ်ရန်
+console.log("MRM AI: Response details:", {
+  topLevelKeys: Object.keys(data || {}),
+  hasError: Boolean(data?.error),
+  errorMessage: data?.error?.message || null,
+  choicesCount: Array.isArray(data?.choices) ? data.choices.length : null,
+  finishReason: choice?.finish_reason || null,
+  messageKeys: message ? Object.keys(message) : [],
+  contentType: typeof message?.content,
+  contentLength: typeof reply === "string" ? reply.length : 0,
+  hasReasoning: Boolean(message?.reasoning)
+});
 
 console.log("MRM AI: Reply received:", Boolean(reply));
 
 return typeof reply === "string" && reply.trim()
   ? reply.trim()
   : null;
+
 
 
   } catch (err) {
