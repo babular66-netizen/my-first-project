@@ -521,6 +521,12 @@ async function sendReply(senderId, message, customReplyText = "") {
 app.post("/tg-webhook", async (req, res) => {
   res.sendStatus(200);
 
+console.log("TELEGRAM WEBHOOK RECEIVED:", {
+  updateId: req.body?.update_id,
+  hasMessage: !!req.body?.message,
+  hasText: !!req.body?.message?.text,
+});
+
   try {
     const msg = req.body?.message;
     if (!msg || !msg.text) return;
