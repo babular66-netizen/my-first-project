@@ -648,21 +648,20 @@ async function sendReply(senderId, message, customReplyText = "") {
 
   let reply;
 
-  if (customReplyText && customReplyText.trim()) {
-    reply = customReplyText.trim();
-  } else if (
-    hasKeyword(adminKeywords) ||
-    hasKeyword(priceKeywords) ||
-    hasKeyword(serviceKeywords) ||
-    hasKeyword(greetingKeywords)
-  ) {
-    reply = getAutoReply(message, "");
-  } else {
-    reply = await getMessengerAIReply(senderId, message);
-    if (!reply) {
-      reply = getAutoReply(message, "");
-    }
+  if (
+  hasKeyword(adminKeywords) ||
+  hasKeyword(priceKeywords) ||
+  hasKeyword(serviceKeywords) ||
+  hasKeyword(greetingKeywords)
+) {
+  reply = getAutoReply(message, "");
+} else {
+  reply = await getMessengerAIReply(senderId, message);
+
+  if (!reply) {
+    reply = customReplyText.trim() || getAutoReply(message, "");
   }
+}
 
   await sendMessengerText(senderId, reply);
 
