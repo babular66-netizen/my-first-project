@@ -443,6 +443,15 @@ app.post("/webhook", async (req, res) => {
     return res.sendStatus(404);
   }
 
+console.log("MESSENGER WEBHOOK RECEIVED:", {
+  object: body.object,
+  entries: (body.entry || []).length,
+  events: (body.entry || []).reduce(
+    (n, entry) => n + (entry.messaging || []).length,
+    0
+  ),
+});
+
   res.status(200).send("EVENT_RECEIVED");
 
   try {
