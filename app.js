@@ -897,17 +897,17 @@ REGISTRATION AND MANAGER CONTACT:
 Use only the configured registration URL and manager URL below. A registration URL and guide may be configured in the application. When a customer clearly wants to join, provide the configured registration URL and explain that Manager can guide the next steps. Manager Telegram details are platform-sensitive; never expose Telegram links/usernames to Messenger customers unless an Admin explicitly approves it in that conversation. If a URL is not configured, do not invent one; refer to Admin/Manager.
 
 CURRENT DATABASE PRODUCTS / MEMBER-SERVICE RECORDS:
-\${JSON.stringify(products)}
+${JSON.stringify(products)}
 APPROVED ACTIVE MEDIA ASSETS FOR THIS PLATFORM:
-\${JSON.stringify(mediaAssets)}
+${JSON.stringify(mediaAssets)}
 CUSTOMER PROFILE, SAVED MEMORY AND PURCHASE HISTORY:
-\${JSON.stringify(customerProfile)}
+${JSON.stringify(customerProfile)}
 ADMIN CORRECTIONS FOR THIS CUSTOMER:
-\${JSON.stringify(customerProfile.adminCorrections || [])}
+${JSON.stringify(customerProfile.adminCorrections || [])}
 ADMIN-MANAGED KNOWLEDGE BASE (additional owner-approved notes):
-\${settings.knowledgeBase}
-CONFIRMED REGISTRATION URL: \${settings.registrationUrl || "NOT CONFIGURED"}
-CONFIRMED MANAGER URL: \${settings.managerUrl || "NOT CONFIGURED"}
+${settings.knowledgeBase}
+CONFIRMED REGISTRATION URL: ${settings.registrationUrl || "NOT CONFIGURED"}
+CONFIRMED MANAGER URL: ${settings.managerUrl || "NOT CONFIGURED"}
 
 UNRESOLVED ITEMS — NEVER GUESS:
 Minimum withdrawal amount; exact Credit Score deductions in edge cases; direct skip-level upgrade; exact separate direct-invitee upgrade bonus; written assurance terms; any blank/missing product field. Ask Manager/Admin to confirm.
