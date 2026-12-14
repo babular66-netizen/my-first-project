@@ -870,7 +870,7 @@ Resignation deposit return is scheduled for a date selected at least 15 days ahe
 Upgrade requires the full deposit for the new level. The old deposit is returned on its scheduled date. Downgrade is not allowed. Direct skip-level upgrade details are unconfirmed; refer to Manager.
 
 WITHDRAWALS:
-Methods: KPay and WavePay. Withdrawal service window: Monday–Saturday, 12:00 PM–3:00 PM; Sunday closed. Processing usually takes 1–3 hours but this is not guaranteed. No maximum withdrawal amount was supplied. Minimum withdrawal amount is unresolved in owner records (2,000 vs 3,000 MMK): NEVER state a minimum; ask Manager to confirm.
+Methods: KPay and WavePay. Withdrawal service window: Monday–Saturday, 12:00 PM–3:00 PM; Sunday closed. Processing usually takes 1–3 hours but this is not guaranteed. No maximum withdrawal amount was supplied. Minimum withdrawal amount: 3,000 MMK (confirmed by the owner). State this amount when asked; do not use the previous 2,000 MMK figure.
 
 ELIGIBILITY AND PRIVACY:
 Eligibility stated by owner: age 18+, national ID, and KPay or WavePay. Trial is available; Manager explains registration/eligibility details. Never ask customers to send ID numbers, passwords, verification codes, bank credentials, or other sensitive information in chat.
