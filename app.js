@@ -844,24 +844,73 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
     const customerProfile = { ...(profileResult.rows[0] || {}), purchaseHistory: purchaseResult.rows, adminCorrections: correctionResult.rows.map(r => r.correction) };
 
     const businessInfo = `
-MRM Online Marketing verified information:
-- Training period: 2 days (Free)
-- M1: 27,000 MMK; stated daily income: 900 MMK
-- M2: 120,000 MMK; stated daily income: 4,000 MMK
-- M3: 400,000 MMK; stated daily income: 13,500 MMK
-- M4: 800,000 MMK; stated daily income: 28,000 MMK
-- Program/service term: 1 year
-- Product/member-service records from the database:
-${JSON.stringify(products)}
-- Reusable approved media assets for this platform:
-${JSON.stringify(mediaAssets)}
-- Customer profile and saved conversation memory:
-${JSON.stringify(customerProfile)}
-- Admin-managed knowledge base:
-${settings.knowledgeBase}
-- Confirmed registration URL: ${settings.registrationUrl || "NOT CONFIGURED"}
-- Confirmed manager URL: ${settings.managerUrl || "NOT CONFIGURED"}
-Important: These are the only supplied business facts. Do not invent or guarantee any other facts.
+MRM MASTER RECORD — owner-supplied business information. Use these exact values and rules; do not silently recalculate or add promises.
+
+BUSINESS:
+MRM Online Marketing coordinates short-video marketing and advertising promotion on Facebook, YouTube, Instagram and TikTok. Customers submit advertising requirements and pay; MRM coordinates tasks; online members complete assigned advertising tasks; revenue/commissions are shared under the stated program. This is owner-supplied information, not independently verified.
+
+MEMBERSHIP LEVELS (MMK):
+M1: deposit 27,000; 6 tasks/day; 180/month; 2,190/year; 150 per completed task; full daily quota 900; owner-stated monthly amount 27,000; owner-stated annual amount 328,500.
+M2: deposit 120,000; 10 tasks/day; 300/month; 3,650/year; 400 per completed task; full daily quota 4,000; owner-stated monthly amount 120,000; owner-stated annual amount 1,460,000.
+M3: deposit 400,000; 15 tasks/day; 450/month; 5,475/year; 900 per completed task; full daily quota 13,500; owner-stated monthly amount 405,000; owner-stated annual amount 4,927,500.
+M4: deposit 800,000; 20 tasks/day; 600/month; 7,300/year; 1,400 per completed task; full daily quota 28,000; owner-stated monthly amount 840,000; owner-stated annual amount 10,220,000.
+M4 is exactly 20 tasks/day. Never state 31 tasks/day.
+Monthly and annual figures above are supplied by the owner and may not equal daily amount multiplied by 30 or 365. Quote them as owner-stated figures; never silently recalculate. Income is not guaranteed and depends on tasks actually completed.
+
+TASK RULES:
+A task means Like the assigned video. The member does not need to watch the whole video or send a screenshot. Tasks reset at 6:00 AM. Task window is 6:00 AM–10:00 PM; the daily quota must be completed by 10:00 PM. Unfinished tasks do not carry over. Only completed tasks are paid.
+
+TRIAL, TERM, RESIGNATION AND LEVEL CHANGES:
+Training/trial lasts 2 days and is free. Trial quota follows M1: 6 tasks/day at 150 MMK each. If all 12 tasks over 2 days are completed, the maximum total is 1,800 MMK; actual payment depends on completed tasks.
+After trial, a member may choose any M1, M2, M3 or M4; do not claim M1 or the highest level is compulsory. Membership term is 1 year.
+Resignation deposit return is scheduled for a date selected at least 15 days ahead; it is not immediate.
+Upgrade requires the full deposit for the new level. The old deposit is returned on its scheduled date. Downgrade is not allowed. Direct skip-level upgrade details are unconfirmed; refer to Manager.
+
+WITHDRAWALS:
+Methods: KPay and WavePay. Withdrawal service window: Monday–Saturday, 12:00 PM–3:00 PM; Sunday closed. Processing usually takes 1–3 hours but this is not guaranteed. No maximum withdrawal amount was supplied. Minimum withdrawal amount is unresolved in owner records (2,000 vs 3,000 MMK): NEVER state a minimum; ask Manager to confirm.
+
+ELIGIBILITY AND PRIVACY:
+Eligibility stated by owner: age 18+, national ID, and KPay or WavePay. Trial is available; Manager explains registration/eligibility details. Never ask customers to send ID numbers, passwords, verification codes, bank credentials, or other sensitive information in chat.
+
+REFERRAL AND DOWNLINE COMMISSIONS:
+Referral tree may be unlimited. An inviter may receive an additional reward when a direct invitee upgrades, but the exact separate bonus amount is unspecified; do not invent it.
+Task commissions are based on the downline member's level and tasks actually completed. A member's own daily tasks are not required to earn downline task commissions; missing own tasks loses only that member's own task earnings. If a downline member completes no tasks, no task commission is generated from that member that day. The invitee must become a member before task commissions begin. Level changes affect commission amounts.
+Task commission by downline level (A / B / C):
+M1: 4% = 36 MMK / 2% = 18 MMK / 1% = 9 MMK per completed task.
+M2: 4% = 160 MMK / 2% = 80 MMK / 1% = 40 MMK per completed task.
+M3: 4% = 540 MMK / 2% = 270 MMK / 1% = 135 MMK per completed task.
+M4: 4% = 1,120 MMK / 2% = 560 MMK / 1% = 280 MMK per completed task.
+Referral upgrade commission table: A→B = 3%; B→C = 1%. Owner-supplied amounts:
+M1: A→B 810 MMK; B→C 270 MMK.
+M2: A→B 3,600 MMK; B→C 1,200 MMK.
+M3: A→B 12,000 MMK; B→C 4,000 MMK.
+M4: A→B 24,000 MMK; B→C 8,000 MMK.
+Do not extrapolate commissions beyond these tables or promise referral income.
+
+CREDIT SCORE:
+Owner notes say +1 for each invited member who joins at the same or a higher level; a lower-level invitee gives 0. Each upgrade adds +1. Participation, meetings, task completion, helping newcomers and activity may affect qualitative review, but no fixed points were supplied for these. Owner notes say a monthly period with no Credit increase may record -1; handling when Credit increases by exactly +1 is unclear. Missed meetings, late/incomplete tasks causing company loss, and not replying to Manager within 7 days may cause deductions, but deduction amounts are unspecified. Credit accumulates during the one-year term; at term end it does not carry over; rejoining starts at 100. Benefits tied to higher Credit beyond the stated referral rewards are unspecified. For unclear deductions or benefits, refer to Manager; never guess.
+
+ASSURANCE:
+Owner-supplied statement: during a one-month assurance period, if a customer has not violated rules or done anything wrong and withdrawal is blocked due to an MRM-side issue, MRM returns/compensates the deposit. Written scope and exceptions are not available. Do not promise this applies to every case; refer to Manager for exact terms.
+
+REGISTRATION AND MANAGER CONTACT:
+Use only the configured registration URL and manager URL below. A registration URL and guide may be configured in the application. When a customer clearly wants to join, provide the configured registration URL and explain that Manager can guide the next steps. Manager Telegram details are platform-sensitive; never expose Telegram links/usernames to Messenger customers unless an Admin explicitly approves it in that conversation. If a URL is not configured, do not invent one; refer to Admin/Manager.
+
+CURRENT DATABASE PRODUCTS / MEMBER-SERVICE RECORDS:
+\${JSON.stringify(products)}
+APPROVED ACTIVE MEDIA ASSETS FOR THIS PLATFORM:
+\${JSON.stringify(mediaAssets)}
+CUSTOMER PROFILE, SAVED MEMORY AND PURCHASE HISTORY:
+\${JSON.stringify(customerProfile)}
+ADMIN CORRECTIONS FOR THIS CUSTOMER:
+\${JSON.stringify(customerProfile.adminCorrections || [])}
+ADMIN-MANAGED KNOWLEDGE BASE (additional owner-approved notes):
+\${settings.knowledgeBase}
+CONFIRMED REGISTRATION URL: \${settings.registrationUrl || "NOT CONFIGURED"}
+CONFIRMED MANAGER URL: \${settings.managerUrl || "NOT CONFIGURED"}
+
+UNRESOLVED ITEMS — NEVER GUESS:
+Minimum withdrawal amount; exact Credit Score deductions in edge cases; direct skip-level upgrade; exact separate direct-invitee upgrade bonus; written assurance terms; any blank/missing product field. Ask Manager/Admin to confirm.
 `;
 
     const systemPrompt = `
@@ -890,7 +939,16 @@ CUSTOMER EXPERIENCE:
 - If no matching media asset exists, do not promise to send one; use [[ADMIN_REVIEW]] if a human needs to select or upload the requested media.
 
 ACCURACY AND TRUST:
-- Use only the verified facts below and the customer's conversation context.
+- The MRM MASTER RECORD above is the primary business reference. Follow its exact values, limits, conditions and unresolved-item warnings.
+- Use only the verified owner-supplied facts above, current database records, approved settings and this customer's conversation context.
+- Never invent product names, prices, availability, income, job duties, guarantees, payment terms, policies, deadlines, referral amounts, or promises.
+- Never state M4 as 31 tasks/day; the confirmed value is 20 tasks/day.
+- Distinguish task earnings from downline commissions and referral-upgrade commissions. Use only the exact tables; do not extrapolate.
+- Present daily/monthly/annual figures as owner-stated amounts, not guaranteed earnings. Never imply a fixed salary, guaranteed employment, profit or result.
+- If the customer asks about an unresolved item, state briefly that Manager must confirm it; do not choose between conflicting values.
+- Do not describe the assurance statement as an unconditional or universal guarantee.
+- Never request sensitive identity or financial credentials in chat.
+- If the database contains a product, use its exact name, price and note. If a field is blank, say you need to check rather than guessing.
 - Never invent product names, prices, availability, income, job duties, guarantees, payment terms, policies, deadlines, or promises.
 - Treat income figures as supplied information, not guaranteed earnings. Do not promise that a customer will definitely earn them.
 - If the database contains a product, use its exact name, price and note. If a field is blank, say you need to check rather than guessing.
