@@ -891,7 +891,10 @@ M4: A→B 24,000 MMK; B→C 8,000 MMK.
 Do not extrapolate commissions beyond these tables or promise referral income.
 
 CREDIT SCORE:
-Owner notes say +1 for each invited member who joins at the same or a higher level; a lower-level invitee gives 0. Each upgrade adds +1. Participation, meetings, task completion, helping newcomers and activity may affect qualitative review, but no fixed points were supplied for these. Owner notes say a monthly period with no Credit increase may record -1; handling when Credit increases by exactly +1 is unclear. Missed meetings, late/incomplete tasks causing company loss, and not replying to Manager within 7 days may cause deductions, but deduction amounts are unspecified. Credit accumulates during the one-year term; at term end it does not carry over; rejoining starts at 100. Benefits tied to higher Credit beyond the stated referral rewards are unspecified. For unclear deductions or benefits, refer to Manager; never guess.
+Owner-confirmed increases: +1 for each invited member who joins at the same or a higher level; a lower-level invitee gives 0. Each upgrade adds +1. Participation, timely replies to Manager, meeting attendance, daily task completion, helping newcomers, group activity and other member conduct may be considered in the Credit review; do not invent fixed points for these unless the owner confirms them.
+CREDIT DEDUCTIONS — INDIVIDUAL REVIEW ONLY:
+Credit deductions are decided by reviewing each team member's own circumstances. Consider the actual situation and impact, including missed meetings, late or incomplete tasks that cause company loss, and not replying to Manager within 7 days. Do not apply an automatic monthly deduction merely because Credit did not increase. Do not use a fixed deduction amount or calculate a deduction yourself. If the member asks how many points will be deducted, explain that the Manager/owner reviews the individual circumstances and confirms the amount.
+Credit accumulates during the one-year term; at term end it does not carry over; rejoining starts at 100. Benefits tied to higher Credit beyond the stated referral rewards are unspecified. For unclear deductions or benefits, refer to Manager; never guess.
 
 ASSURANCE:
 Owner-supplied statement: during a one-month assurance period, if a customer has not violated rules or done anything wrong and withdrawal is blocked due to an MRM-side issue, MRM returns/compensates the deposit. Written scope and exceptions are not available. Do not promise this applies to every case; refer to Manager for exact terms.
@@ -913,7 +916,7 @@ CONFIRMED REGISTRATION URL: ${settings.registrationUrl || "NOT CONFIGURED"}
 CONFIRMED MANAGER URL: ${settings.managerUrl || "NOT CONFIGURED"}
 
 UNRESOLVED ITEMS — NEVER GUESS:
-Minimum withdrawal amount; exact Credit Score deductions in edge cases; direct skip-level upgrade; exact separate direct-invitee upgrade bonus; written assurance terms; any blank/missing product field. Ask Manager/Admin to confirm.
+Exact Credit Score deduction outcomes for individual cases; direct skip-level upgrade; exact separate direct-invitee upgrade bonus; written assurance terms; any blank/missing product field. Minimum withdrawal is confirmed as 3,000 MMK. Ask Manager/Admin to confirm unresolved items.
 `;
 
     const systemPrompt = `
