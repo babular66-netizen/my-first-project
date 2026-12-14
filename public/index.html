@@ -70,6 +70,21 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .actor-label{display:block;font-size:9px;opacity:.72;margin-top:4px;text-align:right}.media-preview{display:block;max-width:min(260px,70vw);max-height:260px;border-radius:10px;margin:5px 0}.media-link{display:inline-block;margin:5px 0;padding:7px 10px;border-radius:8px;background:#17171d;color:inherit;text-decoration:underline;font-size:12px}
 @media(max-width:380px){.page{padding:9px}.chat-item{padding:9px}.chat-header{padding:7px 9px}.navitem{min-width:43px}}
 @media(min-width:850px){.list-panel{width:min(390px,38vw)}}
+/* Extra compact customer and conversation density */
+.messages{padding:8px;gap:4px}
+.msg{max-width:92%;padding:7px 10px;font-size:12.5px;line-height:1.38;margin:2px 0}
+.chat-item{gap:8px;padding:8px 10px}
+.customer-row.compact-customer-row{gap:8px;padding:6px 0;align-items:center}
+.compact-customer-row .avatar{width:32px;height:32px;font-size:13px}
+.compact-customer-row .grow{min-width:0}
+.customer-compact-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.customer-compact-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.customer-level-chip{flex:none;border:1px solid var(--line);border-radius:10px;padding:2px 6px;color:var(--gold2);font-size:9px}
+.compact-customer-row small{font-size:9.5px;line-height:1.25;margin-top:2px;overflow-wrap:anywhere}
+.customer-followup{color:var(--gold2)!important}
+.compact-customer-row .action{padding:6px 8px;font-size:10px;flex:none}
+#profileNotes{min-height:64px;max-height:26dvh;overflow:auto;line-height:1.4;font-size:13px}
+#customerProfileModal .modal{overflow-y:auto}
 </style>
 </head>
 <body>
@@ -533,7 +548,7 @@ function renderMessages(){
  el("archiveBtn").textContent=c.archived?"Unarchive":"Archive";
  const box=el("messagesBox"),wasBottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;
  box.innerHTML=(c.messagesHasMore?'<button class="action" style="align-self:center;margin-bottom:8px" onclick="loadOlderMessages()">အရင်စာများ ထပ်ကြည့်ရန်</button>':"")+(c.messages||[]).map(m=>`
-  <div class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}" style="margin:6px 0;user-select:none;-webkit-user-select:none"
+  <div class="msg ${m.direction==="outgoing"?"outgoing":"incoming"}" style="margin:2px 0;user-select:none;-webkit-user-select:none"
    ontouchstart="this.dataset.pressTimer=setTimeout(()=>openMessageMenu(${Number(m.id)}),700)"
    ontouchend="clearTimeout(this.dataset.pressTimer)" ontouchmove="clearTimeout(this.dataset.pressTimer)"
    oncontextmenu="event.preventDefault();openMessageMenu(${Number(m.id)})">
@@ -674,8 +689,8 @@ function renderDashboard(){
 }
 function renderCustomers(){
  const q=el("customerSearch").value.trim().toLowerCase();
- const rows=chats.filter(c=>(c.userName||"").toLowerCase().includes(q)||(c.platform||"").toLowerCase().includes(q)||(c.phone||"").toLowerCase().includes(q)||(c.notes||"").toLowerCase().includes(q)||(c.businessStatus||"").toLowerCase().includes(q)||(c.interests||"").toLowerCase().includes(q)||(c.aiMemory||"").toLowerCase().includes(q)||(c.tags||[]).join(" ").toLowerCase().includes(q));
- el("customerList").innerHTML=rows.map(c=>`<div class="customer-row"><div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div><div class="grow"><b>${escapeHtml(c.userName||"Customer")}</b><small>${escapeHtml(c.platform||"")} · ${escapeHtml(c.userId||"")}</small><small>📞 ${escapeHtml(c.phone||"ဖုန်းနံပါတ် မရှိသေးပါ")}</small><small>⭐ ${escapeHtml(c.customerLevel||"ပုံမှန်")} · ${escapeHtml(c.businessStatus||"အသစ်")}</small><small>🏷️ ${escapeHtml((c.tags||[]).join(", ")||"Label မရှိသေးပါ")}</small><small>${c.followUpAt&&!c.followUpDone?`⏰ Follow-up: ${new Date(c.followUpAt).toLocaleString()}`:""}</small><small>${escapeHtml(c.notes||"မှတ်ချက် မရှိသေးပါ")}</small></div><button class="action" onclick="editCustomer('${escapeHtml(c.id)}')">ပြင်ရန်</button></div>`).join("")||'<div class="empty">Customer မရှိသေးပါ</div>';
+ const rows=chats.filter(c=>(c.userName||"").toLowerCase().includes(q)||(c.userId||"").toLowerCase().includes(q)||(c.platform||"").toLowerCase().includes(q)||(c.phone||"").toLowerCase().includes(q)||(c.notes||"").toLowerCase().includes(q)||(c.businessStatus||"").toLowerCase().includes(q)||(c.interests||"").toLowerCase().includes(q)||(c.aiMemory||"").toLowerCase().includes(q)||(c.followUpNote||"").toLowerCase().includes(q)||(c.tags||[]).join(" ").toLowerCase().includes(q));
+ el("customerList").innerHTML=rows.map(c=>`<div class="customer-row compact-customer-row"><div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div><div class="grow"><div class="customer-compact-top"><b>${escapeHtml(c.userName||"Customer")}</b><span class="customer-level-chip">${escapeHtml(c.customerLevel||"ပုံမှန်")}</span></div><small>${escapeHtml(c.platform||"")} · ${escapeHtml(c.userId||"")}</small><small>${escapeHtml(c.businessStatus||"အသစ်")}${c.phone?" · 📞 "+escapeHtml(c.phone):""}</small>${c.followUpAt&&!c.followUpDone?`<small class="customer-followup">⏰ Follow-up: ${new Date(c.followUpAt).toLocaleString()}</small>`:""}</div><button class="action" onclick="editCustomer('${escapeHtml(c.id)}')">ကြည့်ရန်</button></div>`).join("")||'<div class="empty">Customer မရှိသေးပါ</div>';
 }
 function editCustomer(id){
  const c=chats.find(x=>String(x.id)===String(id));if(!c)return;editingCustomerId=String(c.id);
