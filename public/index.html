@@ -694,13 +694,17 @@ async function deleteChat(id){
 }
 
 
-let voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceBlob=null,voicePreviewUrl="",voiceMimeType="",voiceStartedAt=0,voiceTimer=null;
+let voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceBlob=null,voicePreviewUrl="",voiceMimeType="",voiceStartedAt=0,voiceTimer=null,voiceTargetId="";
 function toggleVoiceRecording(){if(voiceRecorder&&voiceRecorder.state==="recording")stopVoiceRecording();else startVoiceRecording()}
 async function startVoiceRecording(){
+ const target=chats.find(x=>String(x.id)===String(activeId));
+ if(!target){alert("အသံပို့မည့် Customer ကို အရင်ရွေးပါ။");return}
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert("ဒီဖုန်း Browser မှာ Voice Recording မထောက်ပံ့ပါ။ Chrome ကိုအသုံးပြုပြီး ပြန်စမ်းပါ။");return}
  try{
   if(voiceBlob)cancelVoiceRecording();
+  voiceTargetId=String(target.id);
   voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(String(activeId)!==voiceTargetId){voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null;voiceTargetId="";alert("Customer ပြောင်းသွားပါပြီ။ မူလ Customer ကို ပြန်ရွေးပြီး အသံပြန်သွင်းပါ။");return}
   const choices=["audio/ogg;codecs=opus","audio/webm;codecs=opus","audio/mp4"];
   voiceMimeType=choices.find(type=>MediaRecorder.isTypeSupported?.(type))||"";
   voiceRecorder=voiceMimeType?new MediaRecorder(voiceStream,{mimeType:voiceMimeType}):new MediaRecorder(voiceStream);
@@ -710,7 +714,7 @@ async function startVoiceRecording(){
    voiceBlob=new Blob(voiceChunks,{type:voiceMimeType});voiceChunks=[];
    if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);
    voicePreviewUrl=URL.createObjectURL(voiceBlob);el("voicePreviewAudio").src=voicePreviewUrl;
-   el("voicePreviewBar").style.display="flex";el("voiceRecordStatus").textContent="အသံသွင်းပြီး · "+Math.max(1,Math.round((Date.now()-voiceStartedAt)/1000))+" စက္ကန့်";
+   el("voicePreviewBar").style.display="flex";el("voiceRecordStatus").textContent="ပို့မည့်သူ: "+(chats.find(x=>String(x.id)===voiceTargetId)?.userName||"Customer")+" · အသံသွင်းပြီး · "+Math.max(1,Math.round((Date.now()-voiceStartedAt)/1000))+" စက္ကန့်";
    el("voiceRecordBtn").classList.remove("recording");el("voiceRecordBtn").textContent="🎤";el("voiceRecordBtn").title="Voice Message အသံသွင်းရန်";
    voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;
   };
@@ -722,13 +726,19 @@ async function startVoiceRecording(){
 function stopVoiceRecording(){if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop()}}
 function cancelVoiceRecording(){
  if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.onstop=null;voiceRecorder.stop()}
- voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;voiceChunks=[];voiceBlob=null;
+ voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;voiceChunks=[];voiceBlob=null;voiceTargetId="";
  if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl="";
  el("voicePreviewAudio").removeAttribute("src");el("voicePreviewBar").style.display="none";
  el("voiceRecordBtn").classList.remove("recording");el("voiceRecordBtn").textContent="🎤";
 }
 async function sendVoiceRecording(){
- const c=chats.find(x=>String(x.id)===String(activeId));if(!c||!voiceBlob)return;
+ if(!voiceBlob||!voiceTargetId)return;
+ if(String(activeId)!==voiceTargetId){
+  const target=chats.find(x=>String(x.id)===voiceTargetId);
+  alert("အသံဖိုင်ကို "+(target?.userName||"မူလ Customer")+" ဆီ ပို့ရန် အဲဒီ Customer စကားဝိုင်းကို ပြန်ဖွင့်ပါ။ အခြား Customer ဆီ မပို့ထားပါ။");
+  return;
+ }
+ const c=chats.find(x=>String(x.id)===voiceTargetId);if(!c)return;
  const button=el("voicePreviewBar").querySelectorAll("button")[1];button.disabled=true;
  try{
   const ext=/ogg/i.test(voiceMimeType)?"ogg":/mp4/i.test(voiceMimeType)?"m4a":"webm";
