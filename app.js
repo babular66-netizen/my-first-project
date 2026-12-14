@@ -1088,11 +1088,12 @@ async function processMessengerEvent(event, queueEventId = "") {
     });
   }
   if (attachments.length) {
-    await setAdminHandoff(senderId, true, "Customer ပေးပို့သော Media ကို Admin စစ်ဆေးရန်");
+    const wasAdminHandoffActive = await isAdminHandoffActive(senderId, "messenger");
+    await setAdminHandoff(senderId, true, "Customer ပေးပို့သော Media ကို Admin စစ်ဆေးရန်", "messenger");
     const holdKey = `ai-hold:messenger:${dedupeBase}:media`;
     const existingHold = await pool.query(`SELECT id FROM messages WHERE dedupe_key = $1 LIMIT 1`, [holdKey]);
     const settingsForMedia = await getAppSettings();
-    if (!existingHold.rowCount && settingsForMedia.autoReplyEnabled) {
+    if (!wasAdminHandoffActive && !existingHold.rowCount && settingsForMedia.autoReplyEnabled) {
       const holding = neutralHoldingReply(message || "ဓာတ်ပုံ/ဖိုင်");
       const sent = await sendMessengerText(senderId, holding);
       await saveMessage({ platform: "messenger", userId: senderId, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent", dedupeKey: holdKey });
@@ -1391,11 +1392,12 @@ async function processTelegramUpdate(update, queueEventId = "") {
       }
     }
     if (tgMedia) {
+      const wasAdminHandoffActive = await isAdminHandoffActive(String(chatId), "telegram");
       await setAdminHandoff(String(chatId), true, "Customer ပေးပို့သော Telegram Media ကို Admin စစ်ဆေးရန်", "telegram");
       const holdKey = `ai-hold:telegram:${String(update.update_id ?? queueEventId)}:media`;
       const existingHold = await pool.query(`SELECT id FROM messages WHERE dedupe_key = $1 LIMIT 1`, [holdKey]);
       const settingsForMedia = await getAppSettings();
-      if (!existingHold.rowCount && settingsForMedia.autoReplyEnabled && TELEGRAM_BOT_TOKEN) {
+      if (!wasAdminHandoffActive && !existingHold.rowCount && settingsForMedia.autoReplyEnabled && TELEGRAM_BOT_TOKEN) {
         const holding = neutralHoldingReply(text || "ဓာတ်ပုံ/ဖိုင်");
         const holdRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, text: holding }), signal: AbortSignal.timeout(30000) });
         const holdData = await holdRes.json().catch(() => ({}));
