@@ -111,6 +111,16 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 #attachBtn{min-width:34px;padding:0 8px}
 @media(max-width:700px){.chat-header{padding:6px 8px;column-gap:7px}.chat-header-main strong{font-size:12px}.chat-tool-btn{min-height:26px;padding:5px 8px;font-size:9px}.msg{max-width:84%;font-size:11.5px;padding:6px 8px;line-height:1.34}.messages{padding:6px 8px;gap:3px}.handoff-status{font-size:8.5px}.composer{padding:6px}.composer input{font-size:12px}.chat-header-actions{gap:4px}}
 @media(max-width:380px){.chat-header{padding:5px 7px}.chat-header #chatAvatar{width:31px;height:31px}.chat-tool-btn{padding:5px 7px;font-size:8.5px}.msg{font-size:11px;max-width:86%}}
+
+.voice-record-btn{flex:0 0 36px!important;min-width:36px;height:34px;padding:0!important;border-radius:50%!important;font-size:16px!important}
+.voice-record-btn.recording{background:#b83232!important;color:#fff!important;animation:voicePulse 1.2s infinite}
+@keyframes voicePulse{50%{opacity:.55}}
+.voice-preview-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;padding:6px 8px;border-top:1px solid var(--line);background:var(--panel)}
+.voice-preview-bar span{font-size:10px;color:var(--muted)}
+.voice-preview-bar audio{width:min(190px,42vw);height:30px}
+.voice-preview-bar button{font-size:10px;padding:5px 8px}
+.composer{flex-wrap:wrap}
+@media(max-width:700px){.voice-record-btn{min-width:33px;flex-basis:33px;height:32px}.voice-preview-bar{gap:4px}.voice-preview-bar audio{width:min(150px,38vw)}}
 </style>
 </head>
 <body>
@@ -191,8 +201,15 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
   <div class="composer">
    <input id="mediaFileInput" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.zip" hidden onchange="sendSelectedMedia()">
    <button id="attachBtn" class="action" type="button" onclick="el('mediaFileInput').click()" title="ဓာတ်ပုံ၊ ဗီဒီယို၊ အသံ၊ ဖိုင် ပို့ရန်">＋</button>
-   <input id="replyInput" placeholder="စာရိုက်ပါ... သို့မဟုတ် Media Caption" onkeydown="if(event.key==='Enter')sendReply()">
+   <button id="voiceRecordBtn" class="action voice-record-btn" type="button" onclick="toggleVoiceRecording()" title="Voice Message အသံသွင်းရန်">🎤</button>
+   <input id="replyInput" placeholder="စာရိုက်ပါ..." onkeydown="if(event.key==='Enter')sendReply()">
    <button id="sendBtn" onclick="sendReply()">ပို့မည်</button>
+   <div id="voicePreviewBar" class="voice-preview-bar" style="display:none">
+    <span id="voiceRecordStatus">အသံသွင်းပြီးပါပြီ</span>
+    <audio id="voicePreviewAudio" controls></audio>
+    <button type="button" class="action" onclick="cancelVoiceRecording()">ဖျက်မည်</button>
+    <button type="button" class="action" onclick="sendVoiceRecording()">ပို့မည်</button>
+   </div>
   </div>
  </section>
 </section>
@@ -677,6 +694,52 @@ async function deleteChat(id){
 }
 
 
+let voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceBlob=null,voicePreviewUrl="",voiceMimeType="",voiceStartedAt=0,voiceTimer=null;
+function toggleVoiceRecording(){if(voiceRecorder&&voiceRecorder.state==="recording")stopVoiceRecording();else startVoiceRecording()}
+async function startVoiceRecording(){
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert("ဒီဖုန်း Browser မှာ Voice Recording မထောက်ပံ့ပါ။ Chrome ကိုအသုံးပြုပြီး ပြန်စမ်းပါ။");return}
+ try{
+  if(voiceBlob)cancelVoiceRecording();
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const choices=["audio/ogg;codecs=opus","audio/webm;codecs=opus","audio/mp4"];
+  voiceMimeType=choices.find(type=>MediaRecorder.isTypeSupported?.(type))||"";
+  voiceRecorder=voiceMimeType?new MediaRecorder(voiceStream,{mimeType:voiceMimeType}):new MediaRecorder(voiceStream);
+  voiceMimeType=voiceRecorder.mimeType||voiceMimeType||"audio/webm";
+  voiceChunks=[];voiceRecorder.ondataavailable=e=>{if(e.data?.size)voiceChunks.push(e.data)};
+  voiceRecorder.onstop=()=>{
+   voiceBlob=new Blob(voiceChunks,{type:voiceMimeType});voiceChunks=[];
+   if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);
+   voicePreviewUrl=URL.createObjectURL(voiceBlob);el("voicePreviewAudio").src=voicePreviewUrl;
+   el("voicePreviewBar").style.display="flex";el("voiceRecordStatus").textContent="အသံသွင်းပြီး · "+Math.max(1,Math.round((Date.now()-voiceStartedAt)/1000))+" စက္ကန့်";
+   el("voiceRecordBtn").classList.remove("recording");el("voiceRecordBtn").textContent="🎤";el("voiceRecordBtn").title="Voice Message အသံသွင်းရန်";
+   voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;
+  };
+  voiceStartedAt=Date.now();voiceRecorder.start(250);
+  el("voiceRecordBtn").classList.add("recording");el("voiceRecordBtn").textContent="■";el("voiceRecordBtn").title="အသံသွင်းခြင်း ရပ်ရန်";
+  el("voiceRecordStatus").textContent="အသံသွင်းနေသည်...";el("voicePreviewBar").style.display="flex";
+ }catch(e){voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;alert("Microphone ခွင့်ပြုချက်မရပါ။ ဖုန်း Settings မှာ Microphone permission ကို ခွင့်ပြုပေးပါ။ "+(e.message||""))}
+}
+function stopVoiceRecording(){if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop()}}
+function cancelVoiceRecording(){
+ if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.onstop=null;voiceRecorder.stop()}
+ voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;voiceChunks=[];voiceBlob=null;
+ if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl="";
+ el("voicePreviewAudio").removeAttribute("src");el("voicePreviewBar").style.display="none";
+ el("voiceRecordBtn").classList.remove("recording");el("voiceRecordBtn").textContent="🎤";
+}
+async function sendVoiceRecording(){
+ const c=chats.find(x=>String(x.id)===String(activeId));if(!c||!voiceBlob)return;
+ const button=el("voicePreviewBar").querySelectorAll("button")[1];button.disabled=true;
+ try{
+  const ext=/ogg/i.test(voiceMimeType)?"ogg":/mp4/i.test(voiceMimeType)?"m4a":"webm";
+  const fileName="voice-message."+ext;
+  const caption=el("replyInput").value.trim();
+  const r=await fetch(apiUrl("/api/send-media"),{method:"POST",headers:{"Content-Type":"application/octet-stream","x-app-pin":PIN,"x-platform":c.platform,"x-user-id":String(c.userId),"x-file-name":encodeURIComponent(fileName),"x-file-mime":voiceMimeType,"x-caption":encodeURIComponent(caption)},body:voiceBlob});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"HTTP "+r.status);
+  el("replyInput").value="";cancelVoiceRecording();await loadChats();el("messagesBox").scrollTop=el("messagesBox").scrollHeight;
+ }catch(e){alert("Voice Message ပို့မရပါ။ "+e.message)}
+ finally{if(button.isConnected)button.disabled=false}
+}
 async function sendSelectedMedia(){
  const input=el("mediaFileInput"),file=input.files?.[0],c=chats.find(x=>String(x.id)===String(activeId));
  if(!file||!c)return;
