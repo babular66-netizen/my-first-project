@@ -1,10 +1,15 @@
 {
   "name": "messenger-webhook-starter",
   "version": "1.0.0",
-  "description": "Facebook Messenger webhook server",
+  "private": true,
+  "description": "MRM INBOX Messenger and Telegram customer support CRM",
   "main": "app.js",
   "scripts": {
-    "start": "node app.js"
+    "start": "node app.js",
+    "check": "node --check app.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
