@@ -1360,7 +1360,7 @@ async function sendMessengerAutoReply(senderId, messageText) {
   }
 
   // Final outbound safety check: never expose Telegram contact details to Messenger.
-  if (/\btelegram\b|(?:https?:\/\/)?(?:www\.)?t\.me\/|(?:https?:\/\/)?(?:www\.)?telegram\.me\/|@Koko_tun_biz|Koko_tun_biz/i.test(String(customerReply || ""))) {
+  if (/\btelegram\b|(?:https?:\/\/)?(?:www\.)?t\.me\/|(?:https?:\/\/)?(?:www\.)?telegram\.me\/|@Koko_tun_biz|Koko_tun_biz|Diana19930606/i.test(String(customerReply || ""))) {
     needsAdmin = true;
     reason = "Messenger အဖြေတွင် ခွင့်မပြုထားသော Telegram ဆက်သွယ်ရန်အချက်အလက် ပါဝင်နေခြင်း";
     customerReply = neutralHoldingReply(messageText);
