@@ -1257,6 +1257,7 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
   const ready = isClearRegistrationIntent(messageText);
   const existing = await pool.query(`SELECT status FROM onboarding_package_deliveries WHERE conversation_id = $1`, [conversationId]);
   if (existing.rowCount) {
+    if (existing.rows[0].status === "completed" && !/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) return false;
     if (/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) {
       await setAdminHandoff(pid, true, "Onboarding Package ပို့ပြီးနောက် Manager ဆက်သွယ်ရန် ထပ်မံတောင်းဆိုမှု", platform);
       const holding = neutralHoldingReply(messageText);
