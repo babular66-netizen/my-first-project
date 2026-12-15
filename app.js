@@ -806,8 +806,10 @@ function naturalGreetingReply(languageText) {
 function hasUnapprovedAIUrl(reply, settings, platform) {
   // No URL is allowed in ordinary AI output. Approved registration/Manager URLs
   // are sent only by deliverMRMOnboardingPackage after its one-time DB claim.
-  const urls = String(reply || "").match(/(?:https?:\\/\\/|www\\.)[^\\s<>"']+|\\b(?:[a-z0-9-]+\\.)+(?:com|net|org|mm|io|co|biz|info)\\b/gi) || [];
-  return urls.length > 0 || /\\btelegram\\b|(?:https?:\\/\\/)?(?:www\\.)?t\\.me\\/|(?:https?:\\/\\/)?(?:www\\.)?telegram\\.me\\/|@Koko_tun_biz|Koko_tun_biz/i.test(String(reply || ""));
+  const value = String(reply || "");
+  return /https?:\\/\\/|www\\./i.test(value) ||
+    /\\b(?:[a-z0-9-]+\\.)+(?:com|net|org|mm|io|co|biz|info)\\b/i.test(value) ||
+    /\\btelegram\\b|t\\.me\\/|telegram\\.me\\/|@Koko_tun_biz|Koko_tun_biz/i.test(value);
 }
 
 async function getMessengerAIReply(senderId, messageText, platform = "messenger") {
@@ -1247,8 +1249,11 @@ async function deliverMRMOnboardingPackage(platform, userId, userName = "") {
     const media = await pool.query(
       `SELECT * FROM media_library
        WHERE platform = $1 AND is_active = TRUE AND media_type = 'image'
-         AND LOWER(media_name) = ANY($2::text[])
-       ORDER BY array_position($2::text[], LOWER(media_name))`,
+         AND (LOWER(media_name) = ANY($2::text[]) OR LOWER(title) = ANY($2::text[]))
+       ORDER BY LEAST(
+         COALESCE(array_position($2::text[], LOWER(media_name)), 99),
+         COALESCE(array_position($2::text[], LOWER(title)), 99)
+       )`,
       [platform, names]
     );
     if (media.rows.length !== 2 || names.some((name, i) => String(media.rows[i]?.media_name || "").toLowerCase() !== name)) {
