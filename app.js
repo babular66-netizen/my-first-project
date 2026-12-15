@@ -1140,6 +1140,7 @@ async function sendTelegramMediaAsset(chatId, asset) {
   return { messageId: String(sent.message_id || ""), fileId };
 }
 
+// One-time onboarding sender: claims the customer key before any outbound item, never auto-retries a partial package, and escalates failures to Admin.
 async function deliverMRMOnboardingPackage(platform, userId, userName = "") {
   const conversationId = `${platform}:${userId}`;
   const profile = await pool.query(`SELECT phone FROM conversations WHERE id=$1`, [conversationId]);
