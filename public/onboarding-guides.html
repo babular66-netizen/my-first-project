@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="my"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MRM Onboarding Guides</title>
+<style>body{font-family:system-ui,sans-serif;max-width:560px;margin:28px auto;padding:0 16px;color:#202124}input,button{font:inherit;width:100%;box-sizing:border-box;margin:8px 0 16px;padding:12px}button{background:#1769aa;color:white;border:0;border-radius:8px}small{color:#555}.status{white-space:pre-wrap;background:#f3f4f6;padding:12px;border-radius:8px}</style></head>
+<body><h2>MRM Registration Guide Upload</h2><p>ဒီစာမျက်နှာကို Main Admin ကသာ အသုံးပြုပါ။ WebP ပုံ ၂ ပုံလုံးကို တစ်ပုံချင်းစီ တင်ပေးပါ။ ပုံတစ်ပုံ 50 KB ထက် မကျော်ရပါ။</p>
+<label>Main Admin PIN</label><input id="pin" type="password" autocomplete="current-password" placeholder="APP_PIN">
+<label>Guide 1 — Blank Registration Form (.webp)</label><input id="g1" type="file" accept="image/webp">
+<label>Guide 2 — Sample Filled Form (.webp)</label><input id="g2" type="file" accept="image/webp">
+<button id="upload">ပုံ ၂ ပုံ Upload လုပ်မည်</button><div id="status" class="status">စတင်ရန် ပုံနှစ်ပုံရွေးပါ။</div>
+<script>
+const statusBox=document.getElementById('status');
+function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=reject;r.readAsDataURL(file);});}
+async function upload(title,file){if(!file)throw new Error(title+' ပုံ မရွေးရသေးပါ။');if(file.size>50000)throw new Error(file.name+' သည် 50 KB ထက်ကျော်နေပါသည်။');if(file.type!=='image/webp')throw new Error(file.name+' သည် WebP ပုံ မဟုတ်ပါ။');const fileBase64=await readFile(file);const res=await fetch('/api/onboarding-assets/upload',{method:'POST',headers:{'Content-Type':'application/json','x-app-pin':document.getElementById('pin').value},body:JSON.stringify({title,fileBase64})});const data=await res.json().catch(()=>({}));if(!res.ok||!data.ok)throw new Error(data.error||'Upload မအောင်မြင်ပါ။');return title+' — Messenger / Telegram နှစ်ခုလုံးတွင် သိမ်းပြီးပါပြီ။';}
+document.getElementById('upload').addEventListener('click',async()=>{const btn=document.getElementById('upload');btn.disabled=true;try{if(!document.getElementById('pin').value)throw new Error('Main Admin PIN ထည့်ပါ။');statusBox.textContent='Upload လုပ်နေပါသည်...';const a=await upload('MRM Registration Guide 1',document.getElementById('g1').files[0]);statusBox.textContent=a+'\nဒုတိယပုံ Upload လုပ်နေပါသည်...';const b=await upload('MRM Registration Guide 2',document.getElementById('g2').files[0]);statusBox.textContent='အောင်မြင်ပါသည်။\n'+a+'\n'+b+'\n\nသတိပြုရန် — ဒီအဆင့်ပြီးတာနဲ့ Live customer များထံ Package အလိုအလျောက် စတင်ပို့မည် မဟုတ်ပါ။';}catch(e){statusBox.textContent='အမှား: '+e.message;}finally{btn.disabled=false;}});
+</script></body></html>
