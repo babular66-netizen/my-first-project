@@ -853,12 +853,11 @@ BUSINESS:
 MRM Online Marketing coordinates short-video marketing and advertising promotion on Facebook, YouTube, Instagram and TikTok. Customers submit advertising requirements and pay; MRM coordinates tasks; online members complete assigned advertising tasks; revenue/commissions are shared under the stated program. This is owner-supplied information, not independently verified.
 
 MEMBERSHIP LEVELS (MMK):
-M1: deposit 27,000; 6 tasks/day; 180/month; 2,190/year; 150 per completed task; full daily quota 900; owner-stated monthly amount 27,000; owner-stated annual amount 328,500.
-M2: deposit 120,000; 10 tasks/day; 300/month; 3,650/year; 400 per completed task; full daily quota 4,000; owner-stated monthly amount 120,000; owner-stated annual amount 1,460,000.
-M3: deposit 400,000; 15 tasks/day; 450/month; 5,475/year; 900 per completed task; full daily quota 13,500; owner-stated monthly amount 405,000; owner-stated annual amount 4,927,500.
-M4: deposit 800,000; 20 tasks/day; 600/month; 7,300/year; 1,400 per completed task; full daily quota 28,000; owner-stated monthly amount 840,000; owner-stated annual amount 10,220,000.
-M4 is exactly 20 tasks/day. Never state 31 tasks/day.
-Monthly and annual figures above are supplied by the owner and may not equal daily amount multiplied by 30 or 365. Quote them as owner-stated figures; never silently recalculate. Income is not guaranteed and depends on tasks actually completed.
+M1: deposit 27,000 MMK; 6 tasks/day; 150 MMK per completed task; full daily quota 900 MMK; owner-stated monthly amount 27,000 MMK.
+M2: deposit 120,000 MMK; 10 tasks/day; 400 MMK per completed task; full daily quota 4,000 MMK; owner-stated monthly amount 120,000 MMK.
+M3: deposit 400,000 MMK; 15 tasks/day; 900 MMK per completed task; full daily quota 13,500 MMK; owner-stated monthly amount 405,000 MMK.
+M4: deposit 800,000 MMK; 20 tasks/day; 1,400 MMK per completed task; full daily quota 28,000 MMK; owner-stated monthly amount 840,000 MMK.
+M4 is exactly 20 tasks/day. Never state 31 tasks/day. Monthly figures are owner-stated amounts, not guaranteed earnings; actual earnings depend on tasks completed. Do not invent annual figures or recalculate unconfirmed totals.
 
 TASK RULES:
 A task is to Like the video assigned by the MRM system. Members complete only tasks assigned by the system; they cannot choose arbitrary advertising videos/tasks. Members must complete the required number of assigned tasks, but no particular task order is confirmed. No full-video viewing or screenshot is required unless the system/Manager specifically instructs otherwise. The daily task window is midnight (00:00) to the next midnight (24:00), Myanmar local time. Tasks reset at midnight. Incomplete tasks do not carry over; only tasks completed that day are paid. The system records completion automatically. A member may complete unfinished tasks within the same day. If a member misses a day, only that day's task earnings are lost; there is no carry-over. Repeated missed tasks may lead to removal, but no exact missed-day threshold is confirmed. No leave/skip option is confirmed. Owner says daily work generally takes up to about 15 minutes, but do not guarantee a fixed duration.
@@ -866,8 +865,7 @@ A task is to Like the video assigned by the MRM system. Members complete only ta
 TRIAL, TERM, RESIGNATION AND LEVEL CHANGES:
 Training/trial lasts 2 days and is free. Trial quota follows M1: 6 tasks/day at 150 MMK each. If all 12 tasks over 2 days are completed, the maximum total is 1,800 MMK; actual payment depends on completed tasks.
 After trial, a member may choose any M1, M2, M3 or M4; do not claim M1 or the highest level is compulsory. Membership term is 1 year.
-Resignation deposit return is scheduled for a date selected at least 15 days ahead; it is not immediate.
-Upgrade requires the full deposit for the new level. The old deposit is returned on its scheduled date. Downgrade is not allowed. Direct skip-level upgrade details are unconfirmed; refer to Manager.
+A member may resign by contacting Manager. If unsure how to withdraw available balance or handle the deposit, refer them to Manager. No specific resignation refund timeline or process is confirmed; never promise a date or amount. Upgrade requires paying the full deposit for the new level. The old deposit is held for 15 days and then returned with the claimed profit, according to the owner; explain this as owner-supplied information, not a guaranteed return. Example: M1 to M2 requires paying the full 120,000 MMK; the old 27,000 MMK is returned after 15 days. Downgrade is not allowed. Multiple upgrades on the same day are allowed. For same-day upgrades, if no old-level tasks have been completed, the full new-level quota remains; if old-level tasks have already been completed, subtract those completed tasks from the new quota. Completed old-level tasks are not repriced; remaining tasks are paid at the new rate. Task quota resets at midnight. If skip-level upgrade details are unclear, refer to Manager.
 
 WITHDRAWALS:
 Methods: KPay and WavePay. Normal minimum withdrawal is 3,000 MMK. Training/trial earnings may be withdrawn below the normal minimum. Withdrawals are available Monday–Saturday, 12:00 PM–3:00 PM Myanmar time; Sunday is closed. Processing usually takes within one hour, but this is not guaranteed. No maximum withdrawal cap was supplied. Owner states there is no KPay/WavePay service or transfer fee. If withdrawal is delayed, contact the Manager. Main Balance combines own task earnings and referral commissions; there is no separate commission balance. Main Balance and transaction records remain viewable on public holidays. Withdrawals on holidays follow normal rules when available; do not promise processing outside the stated schedule.
@@ -901,6 +899,8 @@ ADMIN CORRECTIONS FOR THIS CUSTOMER:
 ${JSON.stringify(customerProfile.adminCorrections || [])}
 ADMIN-MANAGED KNOWLEDGE BASE (additional owner-approved notes):
 ${settings.knowledgeBase}
+CUSTOM REPLY SETTING (optional Admin-approved wording guidance; do not repeat as a canned script):
+${settings.customReplyText}
 CONFIRMED REGISTRATION URL: ${settings.registrationUrl || "NOT CONFIGURED"}
 CONFIRMED MANAGER URL: ${settings.managerUrl || "NOT CONFIGURED"}
 
@@ -1226,37 +1226,28 @@ async function sendMessengerAutoReply(senderId, messageText) {
   // Check again immediately before generation/sending to avoid replying after Admin takes over.
   if (await isAdminHandoffActive(senderId)) return;
 
-  const lower = String(messageText || "").trim().toLowerCase();
-  const simpleGreeting =
-    /^(hi|hey|hello)[\s!,.?]*$/i.test(lower) ||
-    ["မင်္ဂလာပါ", "mingalarpar", "ဟယ်လို"].some((word) => lower === word);
-
   let aiReply = null;
   let customerReply = "";
   let needsAdmin = false;
   let reason = "";
   let mediaAssetIds = [];
 
-  if (simpleGreeting) {
-    customerReply = naturalGreetingReply(messageText);
-  } else {
-    aiReply = await getMessengerAIReply(senderId, messageText, "messenger");
+  aiReply = await getMessengerAIReply(senderId, messageText, "messenger");
 
-    if (aiReply && aiReply.startsWith(ADMIN_REVIEW_MARKER)) {
-      needsAdmin = true;
-      reason = "AI က အတည်ပြုထားသော အချက်အလက်မလုံလောက်ခြင်း သို့မဟုတ် Admin ဆုံးဖြတ်ချက်လိုအပ်ခြင်း";
-      customerReply = aiReply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(messageText);
-    } else if (aiReply) {
-      const mediaMatches = [...aiReply.matchAll(/\[\[SEND_MEDIA:(\d+)\]\]/g)];
-      if (mediaMatches.length) {
-        mediaAssetIds = [...new Set(mediaMatches.map(m => Number(m[1])))].slice(0, 3);
-        customerReply = aiReply.replace(/\[\[SEND_MEDIA:\d+\]\]/g, "").trim();
-      } else customerReply = aiReply;
-    } else {
-      needsAdmin = true;
-      reason = "AI အဖြေမရရှိခြင်း၊ API အမှား သို့မဟုတ် အဖြေမပြည့်စုံခြင်း";
-      customerReply = neutralHoldingReply(messageText);
-    }
+  if (aiReply && aiReply.startsWith(ADMIN_REVIEW_MARKER)) {
+    needsAdmin = true;
+    reason = "AI က အတည်ပြုထားသော အချက်အလက်မလုံလောက်ခြင်း သို့မဟုတ် Admin ဆုံးဖြတ်ချက်လိုအပ်ခြင်း";
+    customerReply = aiReply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(messageText);
+  } else if (aiReply) {
+    const mediaMatches = [...aiReply.matchAll(/\[\[SEND_MEDIA:(\d+)\]\]/g)];
+    if (mediaMatches.length) {
+      mediaAssetIds = [...new Set(mediaMatches.map(m => Number(m[1])))].slice(0, 3);
+      customerReply = aiReply.replace(/\[\[SEND_MEDIA:\d+\]\]/g, "").trim();
+    } else customerReply = aiReply;
+  } else {
+    needsAdmin = true;
+    reason = "AI အဖြေမရရှိခြင်း၊ API အမှား သို့မဟုတ် အဖြေမပြည့်စုံခြင်း";
+    customerReply = neutralHoldingReply(messageText);
   }
 
   let mediaAssetsToSend = [];
@@ -1405,45 +1396,31 @@ async function processTelegramUpdate(update, queueEventId = "") {
     }
 
     if (TELEGRAM_BOT_TOKEN && settings.autoReplyEnabled) {
-      // Preserve the existing custom/keyword replies. Use AI only for explicit media requests
-      // when no custom Telegram reply has been configured.
-      const asksForMedia = /(ပုံ|ဓာတ်ပုံ|ဓာတ်ပုံလေး|ဗီဒီယို|video|photo|image|picture|အသံဖိုင်|voice|file|ဖိုင်)/i.test(text);
-      let reply = "";
-      let replyActor = "AI";
-      let mediaAssetsToSend = [];
-      let aiNeedsAdmin = false;
-      if (settings.customReplyText && settings.customReplyText.trim()) {
-        reply = getAutoReply(text, settings.customReplyText);
-        replyActor = "Auto Reply";
-      } else if (asksForMedia || !isTelegramKeywordReply(text)) {
-        const aiReply = await getMessengerAIReply(String(chatId), text, "telegram");
-        if (aiReply && aiReply.startsWith(ADMIN_REVIEW_MARKER)) {
-          aiNeedsAdmin = true;
-          await setAdminHandoff(String(chatId), true, "AI မှ Media ရွေးချယ်ရန် Admin စစ်ဆေးမှုလိုအပ်သည်", "telegram");
-          reply = aiReply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(text);
-        } else if (aiReply) {
-          const mediaMatches = [...aiReply.matchAll(/\[\[SEND_MEDIA:(\d+)\]\]/g)];
-          if (mediaMatches.length) {
-            const ids = [...new Set(mediaMatches.map(m => Number(m[1])))].slice(0, 3);
-            const assetRes = await pool.query(`SELECT * FROM media_library WHERE id = ANY($1::integer[]) AND platform = 'telegram' AND is_active = TRUE`, [ids]);
-            const assetMap = new Map(assetRes.rows.map(asset => [Number(asset.id), asset]));
-            mediaAssetsToSend = ids.map(id => assetMap.get(id)).filter(Boolean);
-            reply = aiReply.replace(/\[\[SEND_MEDIA:\d+\]\]/g, "").trim();
-            if (mediaAssetsToSend.length !== ids.length) {
-              aiNeedsAdmin = true;
-              mediaAssetsToSend = [];
-              await setAdminHandoff(String(chatId), true, "AI ရွေးချယ်ထားသော Telegram Media Asset မရရှိခြင်း", "telegram");
-              reply = neutralHoldingReply(text);
-            }
-          } else reply = aiReply;
-        } else {
-          aiNeedsAdmin = true;
-          await setAdminHandoff(String(chatId), true, "Telegram AI အဖြေမရရှိခြင်း", "telegram");
-          reply = neutralHoldingReply(text);
-        }
+      // All Telegram text messages use the same context-aware professional AI.
+      const aiReply = await getMessengerAIReply(String(chatId), text, "telegram");
+      if (aiReply && aiReply.startsWith(ADMIN_REVIEW_MARKER)) {
+        aiNeedsAdmin = true;
+        await setAdminHandoff(String(chatId), true, "Telegram AI မှ Admin စစ်ဆေးမှုလိုအပ်သည်", "telegram");
+        reply = aiReply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(text);
+      } else if (aiReply) {
+        const mediaMatches = [...aiReply.matchAll(/\[\[SEND_MEDIA:(\d+)\]\]/g)];
+        if (mediaMatches.length) {
+          const ids = [...new Set(mediaMatches.map(m => Number(m[1])))].slice(0, 3);
+          const assetRes = await pool.query(`SELECT * FROM media_library WHERE id = ANY($1::integer[]) AND platform = 'telegram' AND is_active = TRUE`, [ids]);
+          const assetMap = new Map(assetRes.rows.map(asset => [Number(asset.id), asset]));
+          mediaAssetsToSend = ids.map(id => assetMap.get(id)).filter(Boolean);
+          reply = aiReply.replace(/\[\[SEND_MEDIA:\d+\]\]/g, "").trim();
+          if (mediaAssetsToSend.length !== ids.length) {
+            aiNeedsAdmin = true;
+            mediaAssetsToSend = [];
+            await setAdminHandoff(String(chatId), true, "AI ရွေးချယ်ထားသော Telegram Media Asset မရရှိခြင်း", "telegram");
+            reply = neutralHoldingReply(text);
+          }
+        } else reply = aiReply;
       } else {
-        reply = getAutoReply(text, "");
-        replyActor = "Auto Reply";
+        aiNeedsAdmin = true;
+        await setAdminHandoff(String(chatId), true, "Telegram AI အဖြေမရရှိခြင်း", "telegram");
+        reply = neutralHoldingReply(text);
       }
 
       if (reply && !aiNeedsAdmin && await isAdminHandoffActive(String(chatId), "telegram")) {
