@@ -719,7 +719,7 @@ function hasUnapprovedAIUrl(reply, settings, platform) {
   const value = String(reply || "");
   return /https?:\/\/|www\./i.test(value) ||
     /\b(?:[a-z0-9-]+\.)+(?:com|net|org|mm|io|co|biz|info)\b/i.test(value) ||
-    /t\.me\/|telegram\.me\/|@Koko_tun_biz|Koko_tun_biz/i.test(value);
+    /t\.me\/|telegram\.me\/|@Koko_tun_biz|Koko_tun_biz|Diana19930606|mrm87\.com/i.test(value);
 }
 
 async function getMessengerAIReply(senderId, messageText, platform = "messenger") {
@@ -1258,7 +1258,7 @@ async function sendMessengerAutoReply(senderId, messageText) {
   }
 
   // Final outbound safety check: never expose Telegram contact details to Messenger.
-  if (/\btelegram\b|(?:https?:\/\/)?(?:www\.)?t\.me\/|(?:https?:\/\/)?(?:www\.)?telegram\.me\/|@Koko_tun_biz|Koko_tun_biz/i.test(String(customerReply || ""))) {
+  if (/\btelegram\b|(?:https?:\/\/)?(?:www\.)?t\.me\/|(?:https?:\/\/)?(?:www\.)?telegram\.me\/|@Koko_tun_biz|Koko_tun_biz|Diana19930606|mrm87\.com/i.test(String(customerReply || ""))) {
     needsAdmin = true;
     reason = "Messenger အဖြေတွင် ခွင့်မပြုထားသော Telegram ဆက်သွယ်ရန်အချက်အလက် ပါဝင်နေခြင်း";
     customerReply = neutralHoldingReply(messageText);
