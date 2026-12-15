@@ -1,0 +1,21 @@
+name: MRM Onboarding Checks
+
+on:
+  push:
+    branches: [ "test/master-ai-rules-20261215" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check app syntax
+        run: node --check app.js
+      - name: Check onboarding upload page and safeguards
+        run: node scripts/check-onboarding.js
