@@ -804,12 +804,11 @@ function naturalGreetingReply(languageText) {
   return "Hello! Welcome to MRM Online Marketing. 😊 What would you like to know? I'm happy to help.";
 }
 function hasUnapprovedAIUrl(reply, settings, platform) {
-  // No URL is allowed in ordinary AI output. Approved registration/Manager URLs
-  // are sent only by deliverMRMOnboardingPackage after its one-time DB claim.
+  // No URL is allowed in ordinary AI output. Approved links are sent only by the guarded onboarding handler.
   const value = String(reply || "");
-  return /https?:\\/\\/|www\\./i.test(value) ||
-    /\\b(?:[a-z0-9-]+\\.)+(?:com|net|org|mm|io|co|biz|info)\\b/i.test(value) ||
-    /\\btelegram\\b|t\\.me\\/|telegram\\.me\\/|@Koko_tun_biz|Koko_tun_biz/i.test(value);
+  return /https?:\/\/|www\./i.test(value) ||
+    /\b(?:[a-z0-9-]+\.)+(?:com|net|org|mm|io|co|biz|info)\b/i.test(value) ||
+    /\btelegram\b|t\.me\/|telegram\.me\/|@Koko_tun_biz|Koko_tun_biz/i.test(value);
 }
 
 async function getMessengerAIReply(senderId, messageText, platform = "messenger") {
@@ -1259,8 +1258,8 @@ async function deliverMRMOnboardingPackage(platform, userId, userName = "") {
     if (media.rows.length !== 2 || names.some((name, i) => String(media.rows[i]?.media_name || "").toLowerCase() !== name)) {
       throw new Error("Exact original registration guide images are not both available in the platform media library");
     }
-    const registrationText = "MRM အကောင့်ဖွင့်ရန် ဒီလင့်ခ်ကို အသုံးပြုပါ။\\nhttps://m.mrm87.com/#/register/?d=3302953\\n\\nဖြည့်ရန်: Email ထည့်ပါ။ Country code ကို +95 ရွေးပါ။ ဖုန်းနံပါတ်မှာ ရှေ့ဆုံး 0 မပါဘဲ 9 နဲ့စပြီး ထည့်ပါ။ Password နဲ့ Confirm Password ဖြည့်ပြီး ပုံထဲမှာ ပြထားတဲ့ Verification ကို ဖြည့်ကာ Submit လုပ်ပါ။";
-    const managerText = "အကောင့်ဖွင့်ပြီးပါက မန်နေဂျာနဲ့ ဆက်သွယ်ပေးပါ။ လုပ်ရမဲ့လုပ်ငန်းစဉ်အသေးစိတ်ကို မန်နေဂျာမှ နားလည်သည်အထိ ရှင်းပြပေးပါမည်။\\nhttps://t.me/Diana19930606";
+    const registrationText = "MRM အကောင့်ဖွင့်ရန် ဒီလင့်ခ်ကို အသုံးပြုပါ။\nhttps://m.mrm87.com/#/register/?d=3302953\n\nဖြည့်ရန်: Email ထည့်ပါ။ Country code ကို +95 ရွေးပါ။ ဖုန်းနံပါတ်မှာ ရှေ့ဆုံး 0 မပါဘဲ 9 နဲ့စပြီး ထည့်ပါ။ Password နဲ့ Confirm Password ဖြည့်ပြီး ပုံထဲမှာ ပြထားတဲ့ Verification ကို ဖြည့်ကာ Submit လုပ်ပါ။";
+    const managerText = "အကောင့်ဖွင့်ပြီးပါက မန်နေဂျာနဲ့ ဆက်သွယ်ပေးပါ။ လုပ်ရမဲ့လုပ်ငန်းစဉ်အသေးစိတ်ကို မန်နေဂျာမှ နားလည်သည်အထိ ရှင်းပြပေးပါမည်။\nhttps://t.me/Diana19930606";
     if (platform === "messenger") {
       const sentText = await sendMessengerText(String(userId), registrationText);
       await saveMessage({ platform, userId: String(userId), userName, direction: "outgoing", text: registrationText, actor: { name: "AI" }, platformMessageId: sentText.message_id || "", deliveryStatus: "sent" });
