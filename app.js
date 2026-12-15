@@ -33,10 +33,6 @@ if (!process.env.META_APP_SECRET) console.warn("SECURITY WARNING: META_APP_SECRE
 if (!process.env.TELEGRAM_WEBHOOK_SECRET) console.warn("SECURITY WARNING: TELEGRAM_WEBHOOK_SECRET is not set; Telegram webhook secret validation is disabled.");
 const FIREBASE_SERVICE_ACCOUNT_JSON = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
 
-const TELEGRAM_USERNAME = "Koko_tun_biz";
-const TELEGRAM_HANDLE = `@${TELEGRAM_USERNAME}`;
-const TELEGRAM_LINK = `https://t.me/${TELEGRAM_USERNAME}`;
-
 function normalizeMetaMediaUrl(raw) {
   try {
     const url = new URL(String(raw || ""));
@@ -670,97 +666,9 @@ async function saveMessage({ platform, userId, userName, direction, text, media 
   return savedMessageId;
 }
 
-// =====================================
-// TELEGRAM AUTO REPLY - KEEP EXISTING BEHAVIOR
-// =====================================
+// Both Messenger and Telegram now use the shared professional AI; legacy canned replies are retired.
 
-function isTelegramKeywordReply(messageText = "") {
-  const text = String(messageText).trim().toLowerCase();
-  const groups = [
-    ["admin", "လူ", "ဆက်သွယ်", "ဖုန်း", "contact", "human", "support", "viber", "telegram", "tg", "တယ်လီဂရမ်", "လင့်", "username"],
-    ["ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး", "price", "cost", "ဘယ်လောက်", "ဝင်ငွေ", "m1", "m2", "m3", "m4", "level"],
-    ["ဝန်ဆောင်မှု", "service", "services", "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်", "free", "သက်တမ်း", "ဝန်ထမ်း"],
-    ["မင်္ဂလာပါ", "mingalarpar", "hello", "hi", "hey", "ဟယ်လို", "မင်္ဂလာ"],
-  ];
-  return groups.some(words => words.some(word => text.includes(word)));
-}
-
-function getAutoReply(messageText = "", customReplyText = "") {
-  if (customReplyText && customReplyText.trim()) return customReplyText.trim();
-
-  const text = String(messageText).trim().toLowerCase();
-
-  const adminKeywords = [
-    "admin", "လူ", "ဆက်သွယ်", "ဖုန်း", "contact", "human", "support",
-    "viber", "telegram", "tg", "တယ်လီဂရမ်", "လင့်", "username"
-  ];
-
-  if (adminKeywords.some((word) => text.includes(word))) {
-    return (
-      "ဟုတ်ကဲ့ပါခင်ဗျာ။ Admin ထံသို့ တိုက်ရိုက် ဆက်သွယ်နိုင်ပါပြီ။ 👤💬\n\n" +
-      `•📲 Telegram Username: ${TELEGRAM_HANDLE}\n` +
-      `•🔗 Telegram Link: ${TELEGRAM_LINK}\n\n` +
-      "အထက်ပါ Telegram မှ တစ်ဆင့် Admin ထံ တိုက်ရိုက် မက်ဆေ့ချ်ပို့ပြီး အသေးစိတ် မေးမြန်းဆွေးနွေးနိုင်ပါတယ် ခင်ဗျာ။"
-    );
-  }
-
-  const priceKeywords = [
-    "ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး", "price", "cost",
-    "ဘယ်လောက်", "ဝင်ငွေ", "m1", "m2", "m3", "m4", "level"
-  ];
-
-  if (priceKeywords.some((word) => text.includes(word))) {
-    return (
-      "MRM Online Marketing ၏ M Level အဆင့် အလိုက် ဈေးနှုန်းနှင့် နေ့စဉ်ဝင်ငွေ အသေးစိတ်မှာ- 💰 📊\n\n" +
-      "• အလုပ်သင်ကာလ: ၂ ရက် (Free)\n" +
-      "• M1: ၂၇,၀၀၀ ကျပ် · တစ်နေ့ ၆ Tasks · တစ်ခု ၁၅၀ ကျပ် · အပြည့်လုပ်လျှင် ၉၀၀ ကျပ်\n" +"• M2: ၁၂၀,၀၀၀ ကျပ် · တစ်နေ့ ၁၀ Tasks · တစ်ခု ၄၀၀ ကျပ် · အပြည့်လုပ်လျှင် ၄,၀၀၀ ကျပ်\n" +
-      "• M3: ၄၀၀,၀၀၀ ကျပ် · တစ်နေ့ ၁၅ Tasks · တစ်ခု ၉၀၀ ကျပ် · အပြည့်လုပ်လျှင် ၁၃,၅၀၀ ကျပ်\n" +
-      "• M4: ၈၀၀,၀၀၀ ကျပ် · တစ်နေ့ ၂၀ Tasks · တစ်ခု ၁,၄၀၀ ကျပ် · အပြည့်လုပ်လျှင် ၂၈,၀၀၀ ကျပ်\n\n" +
-      "•📌 အလုပ်ကာလသက်တမ်း: ၁ နှစ်\n" +
-      "မှတ်ချက်: အထက်ပါနေ့စဉ်ပမာဏသည် Tasks အားလုံး ပြီးမြောက်မှသာ ရရှိနိုင်သည့် စုစုပေါင်းဖြစ်ပြီး အာမခံဝင်ငွေ မဟုတ်ပါ။\n\n" +
-      `•အသေးစိတ် ဆက်သွယ်လိုပါက Telegram ( ${TELEGRAM_HANDLE}): ${TELEGRAM_LINK} သို့မဟုတ် 'admin' ဟု ရိုက်ပို့ပေးပါခင်ဗျာ။`
-    );
-  }
-
-  const serviceKeywords = [
-    "ဝန်ဆောင်မှု", "service", "services", "ဘာတွေလုပ်", "အကြောင်း",
-    "အလုပ်သင်", "free", "သက်တမ်း", "ဝန်ထမ်း"
-  ];
-
-  if (serviceKeywords.some((word) => text.includes(word))) {
-    return (
-      "MRM Online Marketing မှ စီစဉ်ပေးထားသော အစီအစဉ်နှင့် အဆင့်များမှာ- 🚀 📋\n\n" +
-      "• ပထမအလုပ်သင်ကာလ: ၂ ရက် (Free)\n" +
-      "• အဆင့်များ: M1, M2, M3, M4 (သင်တန်းပြီးနောက် မိမိနှင့်ကိုက်ညီသည့်အဆင့် ရွေးချယ်နိုင်သည်)\n" +
-      "• Task: သတ်မှတ်ထားသော Video ကို Like လုပ်ရန်ဖြစ်ပြီး Video အဆုံးထိကြည့်ရန် သို့မဟုတ် Screenshot ပို့ရန် မလိုပါ။\n" +
-      "• Task အသစ်များ နံနက် ၆ နာရီတွင် ပြန်စပြီး ည ၁၀ နာရီမတိုင်မီ ပြီးစီးရမည်။ မပြီးသော Task များ နောက်နေ့သို့ မရွှေ့ပါ။ ပြီးစီးသော Task များကိုသာ တွက်ချက်သည်။\n" +
-      "• အလုပ်ကာလသက်တမ်း: ၁ နှစ်\n\n" +
-      "ဈေးနှုန်းနှင့် ဝင်ငွေ အသေးစိတ်ကို ကြည့်လိုပါက 'ဈေးနှုန်း' ဟု ရိုက်ပို့နိုင်ပြီး။ " +
-      `•Admin နှင့် ဆက်သွယ်လိုပါက Telegram ( ${TELEGRAM_HANDLE}): ${TELEGRAM_LINK} သို့ လာရောက်နိုင်ပါတယ်ခင်ဗျာ။`
-    );
-  }
-
-  const greetings = ["မင်္ဂလာပါ", "mingalarpar", "hello", "hi", "hey", "ဟယ်လို", "မင်္ဂလာ"];
-  if (greetings.some((word) => text.includes(word))) {
-    return (
-      "မင်္ဂလာပါခင်ဗျာ 🙏✨\n" +
-      "MRM Online Marketing မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။\n\n" +
-      "သိလိုသော အချက်အလက်ကို ရွေးချယ် မေးမြန်းနိုင်ပါတယ်-\n" +
-      "• 'ဈေးနှုန်း' - M1-M4 ဈေးနှုန်း နှင့် နေ့စဉ်ဝင်ငွေများ ကြည့်ရန်\n" +
-      "• 'ဝန်ဆောင်မှု' - အလုပ်သင်ကာလ၊ Level နှင့် ၁ နှစ်သက်တမ်း အကြောင်း သိရန်\n" +
-      "• 'admin' - Telegram မှတစ်ဆင့် လူ ကိုယ်တိုင် ဆက်သွယ်ရန်"
-    );
-  }
-
-  return (
-    "မင်္ဂလာပါခင်ဗျာ။ မက်ဆေ့ချ် ပို့ပေးတဲ့ အတွက် ကျေးဇူးတင်ပါတယ်။ 😊\n\n" +
-    "'မင်္ဂလာပါ'၊ 'ဈေးနှုန်း'၊ 'ဝန်ဆောင်မှု' သို့မဟုတ် 'admin' ဟု ရိုက်ပြီး မေးမြန်းနိုင်ပါတယ်။\n" +
-    `•📲 Telegram: ${TELEGRAM_HANDLE} ( ${TELEGRAM_LINK})`
-  );
-}
-
-// =====================================
-// MRM INBOX AI - MESSENGER ONLY
+// MRM INBOX AI - SHARED MESSENGER + TELEGRAM
 // =====================================
 
 function extractAssistantText(message) {
@@ -910,8 +818,6 @@ ADMIN CORRECTIONS FOR THIS CUSTOMER:
 ${JSON.stringify(customerProfile.adminCorrections || [])}
 ADMIN-MANAGED KNOWLEDGE BASE (additional owner-approved notes):
 ${settings.knowledgeBase}
-CUSTOM REPLY SETTING (optional Admin-approved wording guidance; do not repeat as a canned script):
-${settings.customReplyText}
 CONFIRMED REGISTRATION URL: ${settings.registrationUrl || "NOT CONFIGURED"}
 CONFIRMED MANAGER URL: ${settings.managerUrl || "NOT CONFIGURED"}
 
