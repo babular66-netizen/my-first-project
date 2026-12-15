@@ -1160,7 +1160,7 @@ async function deliverMRMOnboardingPackage(platform, userId, userName = "") {
     const names = ["1000027373.webp", "1000027215.webp"];
     const media = await pool.query(
       `SELECT * FROM media_library
-       WHERE platform = $1 AND is_active = TRUE AND media_type = 'image'
+       WHERE platform = $1 AND is_active = TRUE AND media_type IN ('image','file')
          AND (LOWER(media_name) = ANY($2::text[]) OR LOWER(title) = ANY($2::text[]))
        ORDER BY LEAST(
          COALESCE(array_position($2::text[], LOWER(media_name)), 99),
