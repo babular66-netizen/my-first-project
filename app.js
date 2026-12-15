@@ -309,6 +309,20 @@ async function initDb() {
     );
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS onboarding_package_deliveries (
+      conversation_id TEXT PRIMARY KEY,
+      platform TEXT NOT NULL CHECK (platform IN ('messenger','telegram')),
+      user_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'started',
+      item_state JSONB NOT NULL DEFAULT '{}'::jsonb,
+      last_error TEXT NOT NULL DEFAULT '',
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      completed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS message_media_blobs (
       message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
       file_name TEXT NOT NULL DEFAULT '',
@@ -1231,9 +1245,79 @@ async function sendTelegramMediaAsset(chatId, asset) {
   return { messageId: String(sent.message_id || ""), fileId };
 }
 
+const ONBOARDING_REGISTRATION_URL = "https://m.mrm87.com/#/register/?d=3302953";
+const ONBOARDING_MANAGER_URL = "https://t.me/Diana19930606";
+function isClearRegistrationIntent(messageText = "") {
+  const t = String(messageText || "").toLowerCase().replace(/[၊။!?.,]/g, " ").replace(/\s+/g, " ").trim();
+  return /(စာရင်းသွင်းမယ်|စာရင်းသွင်းချင်|စာရင်းသွင်းတော့မယ်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|register now|ready to register|want to register|create an account|sign up now|i want to sign up)/i.test(t);
+}
+async function trySendOnboardingPackage(platform, userId, messageText, userName = "") {
+  const pid = String(userId);
+  const conversationId = `${platform}:${pid}`;
+  const ready = isClearRegistrationIntent(messageText);
+  const existing = await pool.query(`SELECT status FROM onboarding_package_deliveries WHERE conversation_id = $1`, [conversationId]);
+  if (existing.rowCount) {
+    if (/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) {
+      await setAdminHandoff(pid, true, "Onboarding Package ပို့ပြီးနောက် Manager ဆက်သွယ်ရန် ထပ်မံတောင်းဆိုမှု", platform);
+      const holding = neutralHoldingReply(messageText);
+      if (platform === "messenger") {
+        const sent = await sendMessengerText(pid, holding);
+        await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" });
+      } else {
+        const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: holding }), signal: AbortSignal.timeout(30000) });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.ok) await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" });
+      }
+      return true;
+    }
+    return true;
+  }
+  if (!ready) return false;
+  const claimed = await pool.query(`INSERT INTO onboarding_package_deliveries (conversation_id, platform, user_id, status) VALUES ($1,$2,$3,'started') ON CONFLICT (conversation_id) DO NOTHING RETURNING conversation_id`, [conversationId, platform, pid]);
+  if (!claimed.rowCount) return true;
+  const assets = await pool.query(`SELECT * FROM media_library WHERE platform = $1 AND is_active = TRUE AND title IN ('MRM Registration Guide 1','MRM Registration Guide 2') ORDER BY title`, [platform]);
+  const guide1 = assets.rows.find(a => a.title === "MRM Registration Guide 1" && a.media_type === "image" && (a.file_data || a.media_file_id || a.media_url));
+  const guide2 = assets.rows.find(a => a.title === "MRM Registration Guide 2" && a.media_type === "image" && (a.file_data || a.media_file_id || a.media_url));
+  if (!guide1 || !guide2) {
+    await pool.query(`UPDATE onboarding_package_deliveries SET status='needs_admin', last_error='Registration guide images are not installed', updated_at=NOW() WHERE conversation_id=$1`, [conversationId]);
+    await setAdminHandoff(pid, true, "Onboarding Package ပုံ ၂ ပုံ မတင်ရသေးပါ။ Admin စစ်ဆေးရန်", platform);
+    const holding = neutralHoldingReply(messageText);
+    if (platform === "messenger") { const sent = await sendMessengerText(pid, holding); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" }); }
+    else if (TELEGRAM_BOT_TOKEN) { const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: holding }), signal: AbortSignal.timeout(30000) }); const data = await resp.json().catch(() => ({})); if (resp.ok && data.ok) await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" }); }
+    return true;
+  }
+  const updateItem = async (key, state) => pool.query(`UPDATE onboarding_package_deliveries SET item_state = item_state || jsonb_build_object($2, $3::text), updated_at=NOW() WHERE conversation_id=$1`, [conversationId, key, state]);
+  try {
+    await updateItem("registration_link", "started");
+    const registrationText = `MRM အကောင့်ဖွင့်ရန် ဒီလင့်ခ်ကို အသုံးပြုပါ။\n${ONBOARDING_REGISTRATION_URL}`;
+    if (platform === "messenger") { const sent = await sendMessengerText(pid, registrationText); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: registrationText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" }); }
+    else { const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: registrationText }), signal: AbortSignal.timeout(30000) }); const data = await resp.json().catch(() => ({})); if (!resp.ok || !data.ok) throw new Error("Registration link send failed: " + JSON.stringify(data)); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: registrationText, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" }); }
+    await updateItem("registration_link", "sent");
+    for (const [index, asset] of [guide1, guide2].entries()) {
+      const key = index === 0 ? "guide1" : "guide2";
+      await updateItem(key, "started");
+      if (platform === "messenger") { const sent = await sendMessengerMediaAsset(pid, asset); const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: sent.fileId }, platformMessageId: sent.messageId, deliveryStatus: "sent" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
+      else { const sent = await sendTelegramMediaAsset(pid, asset); const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: sent.fileId }, platformMessageId: sent.messageId, deliveryStatus: "sent" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
+      await updateItem(key, "sent");
+    }
+    await updateItem("manager_link", "started");
+    const managerText = `လိုအပ်ပါက Manager ထံ ဆက်သွယ်နိုင်ပါသည်။\n${ONBOARDING_MANAGER_URL}`;
+    if (platform === "messenger") { const sent = await sendMessengerText(pid, managerText); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" }); }
+    else { const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: managerText }), signal: AbortSignal.timeout(30000) }); const data = await resp.json().catch(() => ({})); if (!resp.ok || !data.ok) throw new Error("Manager link send failed: " + JSON.stringify(data)); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" }); }
+    await updateItem("manager_link", "sent");
+    await pool.query(`UPDATE onboarding_package_deliveries SET status='completed', completed_at=NOW(), updated_at=NOW() WHERE conversation_id=$1`, [conversationId]);
+    console.log(`MRM onboarding package completed for ${conversationId}`);
+  } catch (err) {
+    await pool.query(`UPDATE onboarding_package_deliveries SET status='needs_admin', last_error=$2, updated_at=NOW() WHERE conversation_id=$1`, [conversationId, String(err.message || err).slice(0, 1000)]);
+    await setAdminHandoff(pid, true, "Onboarding Package ပို့ဆောင်မှု မပြည့်စုံပါ။ ထပ်မပို့ဘဲ Admin စစ်ဆေးရန်", platform);
+    console.error("Onboarding package delivery failed:", conversationId, err.message);
+  }
+  return true;
+}
 async function sendMessengerAutoReply(senderId, messageText) {
   // Check again immediately before generation/sending to avoid replying after Admin takes over.
   if (await isAdminHandoffActive(senderId)) return;
+  if (await trySendOnboardingPackage("messenger", senderId, messageText)) return;
 
   let aiReply = null;
   let customerReply = "";
@@ -1407,6 +1491,7 @@ async function processTelegramUpdate(update, queueEventId = "") {
     }
 
     if (TELEGRAM_BOT_TOKEN && settings.autoReplyEnabled) {
+      if (await trySendOnboardingPackage("telegram", String(chatId), text, fullName)) return;
       // Preserve the existing custom/keyword replies. Use AI only for explicit media requests
       // when no custom Telegram reply has been configured.
       const asksForMedia = /(ပုံ|ဓာတ်ပုံ|ဓာတ်ပုံလေး|ဗီဒီယို|video|photo|image|picture|အသံဖိုင်|voice|file|ဖိုင်)/i.test(text);
@@ -1915,6 +2000,31 @@ app.get("/api/media-library", checkPin, async (req, res) => {
     const result = await pool.query(`SELECT id, platform, title, description, media_type, media_name, media_mime, media_size, is_active, created_at FROM media_library ${where} ORDER BY id DESC LIMIT 200`, params);
     res.json({ assets: result.rows });
   } catch (err) { console.error("Load media library error:", err); res.status(500).json({ error: err.message }); }
+});
+app.post("/api/onboarding-assets/upload", checkPin, requireNotStaff, async (req, res) => {
+  try {
+    const title = String(req.body?.title || "").trim();
+    const allowed = new Set(["MRM Registration Guide 1", "MRM Registration Guide 2"]);
+    if (!allowed.has(title)) return res.status(400).json({ error: "Invalid onboarding guide title" });
+    const encoded = String(req.body?.fileBase64 || "").replace(/^data:image\/webp;base64,/i, "");
+    if (!encoded || encoded.length > 80000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return res.status(400).json({ error: "Invalid WebP image data or file exceeds 50 KB" });
+    const data = Buffer.from(encoded, "base64");
+    if (data.length > 50000 || data.toString("ascii", 0, 4) !== "RIFF" || data.toString("ascii", 8, 12) !== "WEBP") return res.status(400).json({ error: "Only valid WebP files up to 50 KB are accepted" });
+    const filename = title.endsWith("1") ? "registration-guide-1.webp" : "registration-guide-2.webp";
+    const saved = [];
+    for (const platform of ["messenger", "telegram"]) {
+      const result = await pool.query(`SELECT id FROM media_library WHERE platform=$1 AND title=$2 ORDER BY id DESC LIMIT 1`, [platform, title]);
+      if (result.rowCount) {
+        const updated = await pool.query(`UPDATE media_library SET description=$1,media_type='image',media_url='',media_file_id='',media_mime='image/webp',media_name=$2,media_size=$3,file_data=$4,is_active=TRUE WHERE id=$5 RETURNING id,platform,title`, ["MRM account registration guide", filename, data.length, data, result.rows[0].id]);
+        saved.push(updated.rows[0]);
+      } else {
+        const inserted = await pool.query(`INSERT INTO media_library (platform,title,description,media_type,media_mime,media_name,media_size,file_data,created_by) VALUES ($1,$2,$3,'image','image/webp',$4,$5,$6,$7) RETURNING id,platform,title`, [platform,title,"MRM account registration guide",filename,data.length,data,req.auth.id]);
+        saved.push(inserted.rows[0]);
+      }
+    }
+    await writeAudit(req.auth, "onboarding_guide_uploaded", "", { title, size: data.length });
+    res.status(201).json({ ok: true, title, size: data.length, assets: saved });
+  } catch (err) { console.error("Onboarding guide upload error:", err); res.status(500).json({ error: err.message }); }
 });
 app.post("/api/media-library", checkPin, requireNotStaff, async (req, res) => {
   try {
