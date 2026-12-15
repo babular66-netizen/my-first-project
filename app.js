@@ -1534,6 +1534,12 @@ async function processTelegramUpdate(update, queueEventId = "") {
         replyActor = "Auto Reply";
       }
 
+      if (/https?:\/\/t\.me\/Diana19930606|\bDiana19930606\b/i.test(String(reply || ""))) {
+        aiNeedsAdmin = true;
+        await setAdminHandoff(String(chatId), true, "Telegram AI အဖြေတွင် ခွင့်မပြုထားသော Manager link ပါဝင်နေခြင်း", "telegram");
+        reply = neutralHoldingReply(text);
+        mediaAssetsToSend = [];
+      }
       if (reply && !aiNeedsAdmin && await isAdminHandoffActive(String(chatId), "telegram")) {
         console.log(`Telegram reply cancelled because Admin took over ${chatId}`);
         return;
