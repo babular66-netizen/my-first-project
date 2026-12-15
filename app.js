@@ -1168,7 +1168,10 @@ async function deliverMRMOnboardingPackage(platform, userId, userName = "") {
        )`,
       [platform, names]
     );
-    if (media.rows.length !== 2 || names.some((name, i) => String(media.rows[i]?.media_name || "").toLowerCase() !== name)) {
+    if (media.rows.length !== 2 || names.some((name, i) => {
+      const row = media.rows[i] || {};
+      return String(row.media_name || "").toLowerCase() !== name && String(row.title || "").toLowerCase() !== name;
+    })) {
       throw new Error("Exact original registration guide images are not both available in the platform media library");
     }
     const registrationText = "MRM အကောင့်ဖွင့်ရန် ဒီလင့်ခ်ကို အသုံးပြုပါ။\nhttps://m.mrm87.com/#/register/?d=3302953\n\nဖြည့်ရန်: Email ထည့်ပါ။ Country code ကို +95 ရွေးပါ။ ဖုန်းနံပါတ်မှာ ရှေ့ဆုံး 0 မပါဘဲ 9 နဲ့စပြီး ထည့်ပါ။ Password နဲ့ Confirm Password ဖြည့်ပြီး ပုံထဲမှာ ပြထားတဲ့ Verification ကို ဖြည့်ကာ Submit လုပ်ပါ။";
