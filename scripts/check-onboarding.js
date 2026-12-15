@@ -5,7 +5,7 @@ const app = fs.readFileSync("app.js", "utf8");
 const page = fs.readFileSync("public/onboarding-guides.html", "utf8");
 
 new Function(app);
-const scripts = [...page.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)].map(m => m[1]);
+const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 assert.ok(scripts.length, "Onboarding upload page must contain its upload script");
 for (const source of scripts) new Function(source);
 
