@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MRM Inbox — Demo Mode</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#19191f;--panel2:#22222a;--line:#30303a;--muted:#a4a4b2;--accent:#8b7cff;--green:#3fc58b;--orange:#e7a94b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f3fa;font:15px system-ui,-apple-system,"Noto Sans Myanmar",sans-serif}
+button,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:#fff;padding:10px 13px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+.top{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;background:#15151b;position:sticky;top:0;z-index:2}
+.brand{font-weight:800;letter-spacing:.5px}.tag{font-size:11px;padding:4px 8px;border-radius:20px;background:#4a3718;color:#ffd48a;margin-left:8px}
+.wrap{max-width:1100px;margin:auto;padding:18px}.notice{border:1px solid #71572a;background:#302716;color:#ffdfa3;padding:12px 14px;border-radius:12px;margin-bottom:15px;font-size:13px;line-height:1.6}
+.login{max-width:380px;margin:12vh auto;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:16px}.login h2{margin-top:0}.login input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#101014;color:#fff;margin:12px 0}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:14px;min-height:70vh}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.panel-head{padding:14px 15px;border-bottom:1px solid var(--line);font-weight:700}
+.customer{width:100%;display:block;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:14px}.customer.active{background:#29263b}.customer small{display:block;color:var(--muted);margin-top:5px}.dot{display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:7px}
+.chathead{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.chathead small{display:block;color:var(--muted);margin-top:4px}.messages{padding:16px;min-height:390px;max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{max-width:82%;padding:10px 12px;border-radius:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.incoming{align-self:flex-start;background:#292932}.outgoing{align-self:flex-end;background:#453d77}.bubble small{display:block;color:#c4c0d6;font-size:10px;margin-top:5px}
+.composer{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px}.composer input{min-width:0;flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;background:#101014;color:#fff}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-top:1px solid var(--line)}.state{font-size:12px;color:var(--muted);padding:10px 14px}.handoff{background:#3a2a19;border:1px solid #76552a;color:#ffd99b;border-radius:10px;padding:10px 12px;margin:12px 14px;font-size:13px}
+.hidden{display:none!important}.muted{color:var(--muted)}@media(max-width:720px){.wrap{padding:10px}.layout{grid-template-columns:1fr}.messages{min-height:300px;max-height:48vh}.chathead{align-items:flex-start}.chathead button{padding:8px}.customer-list{display:flex;overflow:auto}.customer{min-width:190px;border-right:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">MRM INBOX <span class="tag">DEMO MODE</span></div><a href="/" style="color:#c9c2ff;text-decoration:none">ပင်မစာမျက်နှာသို့</a></header>
+<section id="login" class="login">
+<h2>Staging Demo ဝင်ရန်</h2><p class="muted">Staging PIN ကိုသာ ထည့်ပါ။ PIN ကို ဒီစာမျက်နှာမှာ မသိမ်းပါ။</p>
+<form id="loginForm"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Staging PIN" required><button class="primary" style="width:100%">ဝင်မည်</button></form>
+<p id="loginError" class="muted" role="status"></p>
+</section>
+<main id="app" class="wrap hidden">
+<div class="notice"><b>စမ်းသပ် Demo သာဖြစ်သည်။</b> ဒီစာမျက်နှာက နမူနာ Customer/Message တွေကို Browser ထဲမှာပဲ ထိန်းသိမ်းပါတယ်။ Messenger/Telegram သို့ စာမပို့ပါ၊ Database ထဲမသိမ်းပါ၊ Live App ကို မထိပါ။</div>
+<div class="layout">
+<section class="panel"><div class="panel-head">Inbox · နမူနာ Customer ၂ ဦး</div><div id="customerList" class="customer-list"></div><div class="state">Demo data · ဒီ Browser ထဲတွင်သာ</div></section>
+<section class="panel">
+<div class="chathead"><div><b id="customerName">Customer</b><small id="customerMeta"></small></div><button id="resetBtn">Demo ပြန်စမည်</button></div>
+<div id="handoff" class="handoff hidden">Admin ကိုင်တွယ်နေသည်။ ဒီ Customer အတွက် AI Auto Reply ရပ်ထားသည်။</div>
+<div id="messages" class="messages" aria-live="polite"></div>
+<div class="composer"><input id="messageInput" placeholder="နမူနာစာ ရေးပါ..." maxlength="500"><button class="primary" id="sendBtn">ပို့မည်</button></div>
+<div class="tools"><button id="adminBtn">Admin ကိုင်တွယ်မည်</button><button id="resumeBtn">AI ပြန်ဖွင့်မည်</button><span class="muted" id="modeStatus" style="align-self:center"></span></div>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const seed=()=>[
+{id:"demo-messenger-01",name:"မောင်မောင်",platform:"Messenger",handoff:false,messages:[{dir:"in",text:"မင်္ဂလာပါ။ MRM ဝန်ဆောင်မှုအကြောင်း သိချင်ပါတယ်။",time:"10:02"},{dir:"out",text:"မင်္ဂလာပါ။ MRM အကြောင်း ဘာကို သိချင်ပါသလဲ။",time:"10:03"}]},
+{id:"demo-telegram-02",name:"စုစု",platform:"Telegram",handoff:true,messages:[{dir:"in",text:"အသင်းဝင်ကြေး ဘယ်လောက်လဲ။",time:"11:15"},{dir:"out",text:"ဒီ Customer ကို Admin က ဆက်လက်ကိုင်တွယ်နေပါတယ်။",time:"11:16"}]}
+];
+let chats=seed(),active=chats[0].id;
+function current(){return chats.find(c=>c.id===active)}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+const c=current();$("customerList").innerHTML=chats.map(x=>'<button class="customer '+(x.id===active?'active':'')+'" data-id="'+x.id+'"><b><span class="dot"></span>'+safe(x.name)+'</b><small>'+safe(x.platform)+' · '+(x.handoff?'Admin ကိုင်တွယ်နေသည်':'AI ဖွင့်ထားသည်')+'</small></button>').join("");
+document.querySelectorAll(".customer").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.id;render()}));
+$("customerName").textContent=c.name;$("customerMeta").textContent=c.platform+" · "+c.id;
+$("handoff").classList.toggle("hidden",!c.handoff);
+$("messages").innerHTML=c.messages.map(m=>'<div class="bubble '+(m.dir==="in"?"incoming":"outgoing")+'">'+safe(m.text)+'<small>'+m.time+' · '+(m.dir==="in"?"Customer":"MRM Demo")+'</small></div>').join("");
+$("messages").scrollTop=$("messages").scrollHeight;
+$("adminBtn").disabled=c.handoff;$("resumeBtn").disabled=!c.handoff;
+$("modeStatus").textContent=c.handoff?"AI Auto Reply: ရပ်ထားသည်":"AI Auto Reply: Demo ဖွင့်ထားသည်";
+}
+function add(dir,text){const c=current();c.messages.push({dir,text,time:new Date().toLocaleTimeString("my-MM",{hour:"2-digit",minute:"2-digit"})});render()}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="စစ်ဆေးနေသည်...";const pin=$("pin").value;try{const r=await fetch("/api/auth/me",{headers:{"x-app-pin":pin}});if(!r.ok)throw Error("PIN မှားနေသည် သို့မဟုတ် Staging Server ကို မရောက်နိုင်ပါ။");$("login").classList.add("hidden");$("app").classList.remove("hidden");$("pin").value="";render()}catch(err){$("loginError").textContent=err.message}});
+$("sendBtn").addEventListener("click",()=>{const v=$("messageInput").value.trim();if(!v)return;add("in",v);$("messageInput").value="";if(!current().handoff)add("out","[DEMO] နမူနာ AI ပြန်စာ — ဒီစာသည် စမ်းသပ်ပြသမှုသာဖြစ်ပြီး တကယ့် AI သို့မဟုတ် Customer ထံ မပို့ပါ။")});
+$("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("sendBtn").click()});
+$("adminBtn").addEventListener("click",()=>{current().handoff=true;add("out","[DEMO] Admin ကိုင်တွယ်နေသည်။ AI Auto Reply ရပ်ထားသည်။")});
+$("resumeBtn").addEventListener("click",()=>{current().handoff=false;add("out","[DEMO] AI Auto Reply ပြန်ဖွင့်ပြီးပါပြီ။")});
+$("resetBtn").addEventListener("click",()=>{if(confirm("Demo နမူနာစာများကို မူလအတိုင်း ပြန်ထားမလား။")){chats=seed();active=chats[0].id;render()}});
+</script>
+</body>
+</html>
