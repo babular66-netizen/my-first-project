@@ -293,6 +293,7 @@ async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS onboarding_delivery (
       conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+      customer_key TEXT NOT NULL DEFAULT '',
       platform TEXT NOT NULL CHECK (platform IN ('messenger','telegram')),
       user_id TEXT NOT NULL,
       status TEXT NOT NULL CHECK (status IN ('sending','sent','admin_review')),
@@ -301,6 +302,8 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  await pool.query(`ALTER TABLE onboarding_delivery ADD COLUMN IF NOT EXISTS customer_key TEXT NOT NULL DEFAULT ''`);
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS onboarding_delivery_customer_key_idx ON onboarding_delivery (customer_key) WHERE customer_key <> ''`);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS media_library (
       id SERIAL PRIMARY KEY,
@@ -808,7 +811,7 @@ function hasUnapprovedAIUrl(reply, settings, platform) {
   const value = String(reply || "");
   return /https?:\/\/|www\./i.test(value) ||
     /\b(?:[a-z0-9-]+\.)+(?:com|net|org|mm|io|co|biz|info)\b/i.test(value) ||
-    /\btelegram\b|t\.me\/|telegram\.me\/|@Koko_tun_biz|Koko_tun_biz/i.test(value);
+    /t\.me\/|telegram\.me\/|@Koko_tun_biz|Koko_tun_biz/i.test(value);
 }
 
 async function getMessengerAIReply(senderId, messageText, platform = "messenger") {
@@ -1233,11 +1236,15 @@ async function sendTelegramMediaAsset(chatId, asset) {
 
 async function deliverMRMOnboardingPackage(platform, userId, userName = "") {
   const conversationId = `${platform}:${userId}`;
+  const profile = await pool.query(`SELECT phone FROM conversations WHERE id=$1`, [conversationId]);
+  const phoneDigits = String(profile.rows[0]?.phone || "").replace(/\D/g, "");
+  // Share the one-time flag across Messenger/Telegram only when the customer has a confirmed phone number.
+  const customerKey = phoneDigits.length >= 7 ? `phone:${phoneDigits}` : `channel:${conversationId}`;
   const claim = await pool.query(
-    `INSERT INTO onboarding_delivery (conversation_id, platform, user_id, status)
-     VALUES ($1,$2,$3,'sending')
-     ON CONFLICT (conversation_id) DO NOTHING RETURNING conversation_id`,
-    [conversationId, platform, String(userId)]
+    `INSERT INTO onboarding_delivery (conversation_id, customer_key, platform, user_id, status)
+     VALUES ($1,$2,$3,$4,'sending')
+     ON CONFLICT DO NOTHING RETURNING conversation_id`,
+    [conversationId, customerKey, platform, String(userId)]
   );
   if (!claim.rowCount) {
     await setAdminHandoff(String(userId), true, "Registration Package ပို့ပြီး/ပို့နေပြီးသား သို့မဟုတ် စစ်ဆေးရန်လိုအပ်သည်", platform);
