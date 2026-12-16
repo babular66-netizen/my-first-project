@@ -2270,7 +2270,7 @@ app.delete("/api/purchases/:id", checkPin, asyncRoute(async (req, res) => {
 }));
 app.post("/api/customers/:id/follow-up/complete", checkPin, asyncRoute(async (req, res) => {
   const id = String(req.params.id || "");
-  const result = await pool.query(`UPDATE conversations SET follow_up_done = TRUE, follow_up_at = NULL WHERE id = $1 AND ($3::text = 'owner' OR ($3::text = 'admin' AND assigned_to IS NULL) OR assigned_to = $2) RETURNING id`, [id, req.auth.id, req.auth.role]);
+  const result = await pool.query(`UPDATE conversations SET follow_up_done = TRUE, follow_up_at = NULL, follow_up_note = NULL WHERE id = $1 AND ($3::text = 'owner' OR ($3::text = 'admin' AND assigned_to IS NULL) OR assigned_to = $2) RETURNING id`, [id, req.auth.id, req.auth.role]);
   if (!result.rowCount) return res.status(404).json({ error: "Customer not found" });
   await writeAudit(req.auth, "follow_up_completed", id);
   res.json({ ok: true });
