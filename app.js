@@ -2507,6 +2507,42 @@ app.get("/api/search", checkPin, async (req, res) => {
   } catch (err) { console.error("Search error:", err); res.status(500).json({ error: err.message }); }
 });
 
+// Staging-only synthetic customer for isolated UI/database checks. Never sends to Messenger or Telegram.
+app.post("/api/staging/test-customer", checkPin, asyncRoute(async (req, res) => {
+  if (process.env.RENDER_SERVICE_ID !== "srv-dcglcggu01pc73e6s00g") {
+    return res.status(404).json({ error: "Not found" });
+  }
+  if (req.auth.role !== "owner") return res.status(403).json({ error: "Main Admin only" });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const conversationId = "test:staging-demo-customer";
+    const created = await client.query(
+      `INSERT INTO conversations (id, platform, user_id, user_name, last_message, updated_at)
+       VALUES ($1, 'test', 'staging-demo-customer', 'Staging Test Customer', 'Staging စမ်းသပ်စာ', NOW())
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [conversationId]
+    );
+    if (!created.rowCount) {
+      await client.query("ROLLBACK");
+      return res.json({ ok: true, alreadyExists: true, conversationId });
+    }
+    await client.query(
+      `INSERT INTO messages (conversation_id, direction, text)
+       VALUES ($1, 'incoming', 'မင်္ဂလာပါ။ ဒါက Staging စမ်းသပ်စာ ဖြစ်ပါတယ်။ တကယ့် Customer မဟုတ်ပါ။')`,
+      [conversationId]
+    );
+    await client.query("COMMIT");
+    await writeAudit(req.auth, "staging_test_customer_created", conversationId, { synthetic: true });
+    return res.json({ ok: true, alreadyExists: false, conversationId });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
 // =====================================
 // CHATS API
 // =====================================
