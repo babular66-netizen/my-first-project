@@ -6,7 +6,7 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "check": "node --check app.js && node scripts/check-onboarding.js"
+    "check": "node --check app.js && node scripts/check-onboarding.js && node scripts/check-onboarding-stalled.js"
   },
   "engines": {
     "node": ">=20"
