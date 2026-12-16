@@ -10,14 +10,34 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mrm_test
+          POSTGRES_PASSWORD: mrm_test_password
+          POSTGRES_DB: mrm_onboarding_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mrm_test -d mrm_onboarding_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
       - name: Check app syntax
         run: node --check app.js
       - name: Check onboarding upload page and safeguards
         run: node scripts/check-onboarding.js
       - name: Check stalled onboarding safeguards (mocked)
         run: node scripts/check-onboarding-stalled.js
+      - name: Check stalled delivery SQL against temporary PostgreSQL
+        run: node scripts/check-onboarding-postgres.js
+        env:
+          DATABASE_URL: postgres://mrm_test:mrm_test_password@localhost:5432/mrm_onboarding_test
