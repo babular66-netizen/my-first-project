@@ -15,7 +15,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}bu
 .login{max-width:380px;margin:12vh auto;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:16px}.login h2{margin-top:0}.login input{width:100%;padding:13px;border-radius:10px;border:1px solid var(--line);background:#101014;color:#fff;margin:12px 0}
 .layout{display:grid;grid-template-columns:320px 1fr;gap:14px;min-height:70vh}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}.panel-head{padding:14px 15px;border-bottom:1px solid var(--line);font-weight:700}
 .customer{width:100%;display:block;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:14px}.customer.active{background:#29263b}.customer small{display:block;color:var(--muted);margin-top:5px}.dot{display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:7px}
-.chathead{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.chathead small{display:block;color:var(--muted);margin-top:4px}.messages{padding:16px;min-height:390px;max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{max-width:82%;padding:10px 12px;border-radius:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.incoming{align-self:flex-start;background:#292932}.outgoing{align-self:flex-end;background:#453d77}.bubble small{display:block;color:#c4c0d6;font-size:10px;margin-top:5px}
+.chathead{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.chathead small{display:block;color:var(--muted);margin-top:4px}.messages{padding:16px;min-height:390px;max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{max-width:82%;padding:10px 12px;border-radius:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.incoming{align-self:flex-start;background:#292932}.outgoing{align-self:flex-end;background:#453d77}.bubble small{display:block;color:#c4c0d6;font-size:10px;margin-top:5px}.bubble{-webkit-user-select:none;user-select:none;touch-action:pan-y}.message-menu{position:fixed;z-index:20;background:#292932;border:1px solid #555568;border-radius:12px;padding:7px;box-shadow:0 8px 28px #0009}.message-menu button{background:#4a2028;border-color:#8d3c49;color:#fff}
 .composer{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px}.composer input{min-width:0;flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;background:#101014;color:#fff}
 .tools{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-top:1px solid var(--line)}.state{font-size:12px;color:var(--muted);padding:10px 14px}.handoff{background:#3a2a19;border:1px solid #76552a;color:#ffd99b;border-radius:10px;padding:10px 12px;margin:12px 14px;font-size:13px}
 .hidden{display:none!important}.muted{color:var(--muted)}@media(max-width:720px){.wrap{padding:10px}.layout{grid-template-columns:1fr}.messages{min-height:300px;max-height:48vh}.chathead{align-items:flex-start}.chathead button{padding:8px}.customer-list{display:flex;overflow:auto}.customer{min-width:190px;border-right:1px solid var(--line)}}
@@ -35,7 +35,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff}bu
 <section class="panel">
 <div class="chathead"><div><b id="customerName">Customer</b><small id="customerMeta"></small></div><button id="resetBtn">Demo ပြန်စမည်</button></div>
 <div id="handoff" class="handoff hidden">Admin ကိုင်တွယ်နေသည်။ ဒီ Customer အတွက် AI Auto Reply ရပ်ထားသည်။</div>
-<div id="messages" class="messages" aria-live="polite"></div>
+<div id="messages" class="messages" aria-live="polite"></div><div id="messageMenu" class="message-menu hidden"><button id="deleteMessageBtn">Delete message</button></div>
 <div class="composer"><input id="messageInput" placeholder="နမူနာစာ ရေးပါ..." maxlength="500"><button class="primary" id="sendBtn">ပို့မည်</button></div>
 <div class="tools"><button id="adminBtn">Admin ကိုင်တွယ်မည်</button><button id="resumeBtn">AI ပြန်ဖွင့်မည်</button><span class="muted" id="modeStatus" style="align-self:center"></span></div>
 </section>
@@ -55,8 +55,17 @@ const c=current();$("customerList").innerHTML=chats.map(x=>'<button class="custo
 document.querySelectorAll(".customer").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.id;render()}));
 $("customerName").textContent=c.name;$("customerMeta").textContent=c.platform+" · "+c.id;
 $("handoff").classList.toggle("hidden",!c.handoff);
-$("messages").innerHTML=c.messages.map(m=>'<div class="bubble '+(m.dir==="in"?"incoming":"outgoing")+'">'+safe(m.text)+'<small>'+m.time+' · '+(m.dir==="in"?"Customer":"MRM Demo")+'</small></div>').join("");
+$("messages").innerHTML=c.messages.map((m,i)=>'<div class="bubble '+(m.dir==="in"?"incoming":"outgoing")+'" data-message-index="'+i+'">'+safe(m.text)+'<small>'+m.time+' · '+(m.dir==="in"?"Customer":"MRM Demo")+'</small></div>').join("");
 $("messages").scrollTop=$("messages").scrollHeight;
+$("messages").querySelectorAll(".bubble").forEach(b=>{
+let hold;
+const cancel=()=>{if(hold){clearTimeout(hold);hold=null}};
+const show=()=>{const menu=$("messageMenu");menu.classList.remove("hidden");menu.style.left=Math.max(8,Math.min(innerWidth-165,b.getBoundingClientRect().left))+"px";menu.style.top=Math.max(8,Math.min(innerHeight-60,b.getBoundingClientRect().top-48))+"px";$("deleteMessageBtn").dataset.index=b.dataset.messageIndex};
+b.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"||e.pointerType==="pen")hold=setTimeout(show,550)});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,cancel));
+b.addEventListener("contextmenu",e=>{e.preventDefault();show()});
+});
+
 $("adminBtn").disabled=c.handoff;$("resumeBtn").disabled=!c.handoff;
 $("modeStatus").textContent=c.handoff?"AI Auto Reply: ရပ်ထားသည်":"AI Auto Reply: Demo ဖွင့်ထားသည်";
 }
@@ -66,6 +75,9 @@ $("sendBtn").addEventListener("click",()=>{const v=$("messageInput").value.trim(
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("sendBtn").click()});
 $("adminBtn").addEventListener("click",()=>{current().handoff=true;add("out","[DEMO] Admin ကိုင်တွယ်နေသည်။ AI Auto Reply ရပ်ထားသည်။")});
 $("resumeBtn").addEventListener("click",()=>{current().handoff=false;add("out","[DEMO] AI Auto Reply ပြန်ဖွင့်ပြီးပါပြီ။")});
+
+$("deleteMessageBtn").addEventListener("click",()=>{const i=Number($("deleteMessageBtn").dataset.index);const c=current();if(!Number.isInteger(i)||i<0||i>=c.messages.length)return;if(confirm("ဒီ Demo စာတစ်ကြောင်းကို ဖျက်မလား။")){c.messages.splice(i,1);$("messageMenu").classList.add("hidden");render()}});
+document.addEventListener("click",e=>{if(!$("messageMenu").contains(e.target))$("messageMenu").classList.add("hidden")});
 $("resetBtn").addEventListener("click",()=>{if(confirm("Demo နမူနာစာများကို မူလအတိုင်း ပြန်ထားမလား။")){chats=seed();active=chats[0].id;render()}});
 </script>
 </body>
