@@ -19,3 +19,5 @@ jobs:
         run: node --check app.js
       - name: Check onboarding upload page and safeguards
         run: node scripts/check-onboarding.js
+      - name: Check stalled onboarding safeguards (mocked)
+        run: node scripts/check-onboarding-stalled.js
