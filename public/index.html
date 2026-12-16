@@ -216,6 +216,11 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 
 <section class="page" id="customersPage">
  <h2 class="page-title">Customers <span class="gold">✦</span></h2><div class="page-sub">သင့်ဖောက်သည်များ၏ စာရင်း</div>
+ <div class="panel" style="margin:12px 0">
+  <b>Staging စမ်းသပ်မှု</b>
+  <div class="page-sub">စမ်းသပ် Customer သာ ထည့်မည်။ Messenger / Telegram သို့ စာမပို့ပါ။</div>
+  <button class="primary" style="width:100%;margin-top:10px" onclick="createStagingTestCustomer()">စမ်းသပ် Customer ထည့်မည်</button>
+ </div>
  <div class="search"><input id="customerSearch" placeholder="Customer ရှာရန်..." oninput="renderCustomers()"></div>
  <div class="panel" id="customerList"><div class="empty">Customer မရှိသေးပါ</div></div>
 </section>
@@ -787,6 +792,17 @@ function renderDashboard(){
  if(!metricsBusy&&Date.now()-metricsLoadedAt>30000){metricsBusy=true;metricsLoadedAt=Date.now();loadFollowUps();fetch(apiUrl("/api/dashboard/metrics"),{headers:{"x-app-pin":PIN}}).then(r=>r.ok?r.json():null).then(d=>{if(!d)return;metricsLoadedAt=Date.now();el("totalChats").textContent=d.conversations?.total??chats.length;el("totalCustomers").textContent=d.customers?.total??chats.length;el("incomingCount").textContent=d.messages?.incoming??0;el("outgoingCount").textContent=d.messages?.outgoing??0;el("aiReplyCount").textContent=d.messages?.ai_replies??0;el("adminReplyCount").textContent=d.messages?.admin_replies??0;el("followUpCount").textContent=d.followUps?.pending??0;el("vipCount").textContent=d.customers?.vip??0;el("needsAdminCount").textContent=d.conversations?.needs_admin??0;el("adminActivityList").innerHTML=(d.adminActivity||[]).map(x=>`<div class="customer-row"><div class="grow"><b>${escapeHtml(x.actor_name)}</b><small>Admin replies: ${x.replies}</small></div></div>`).join("")||'<div class="empty">Admin reply မရှိသေးပါ</div>';el("channelBreakdown").innerHTML=(d.platforms||[]).map(x=>`<div class="customer-row"><div class="grow"><b>${escapeHtml(x.platform)}</b><small>Customers: ${x.total}</small></div></div>`).join("")||'<div class="empty">Channel မရှိသေးပါ</div>'}).catch(()=>{}).finally(()=>{metricsBusy=false})}
  const recent=[...chats].sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt)).slice(0,5);
  el("recentChats").innerHTML=recent.map(c=>`<div class="customer-row"><div class="avatar">${escapeHtml((c.userName||"?").slice(0,1).toUpperCase())}</div><div class="grow"><b>${escapeHtml(c.userName||"Customer")}</b><small>${escapeHtml(c.lastMessage||"")}</small></div><button class="action" onclick="showPage('Inbox');openChat('${escapeHtml(c.id)}')">ကြည့်ရန်</button></div>`).join("")||'<div class="empty">စကားပြောခန်း မရှိသေးပါ</div>';
+}
+async function createStagingTestCustomer(){
+ if(currentUser?.role!=="owner"){alert("Main Admin သာ စမ်းသပ် Customer ထည့်နိုင်ပါတယ်။");return}
+ if(!confirm("Staging Database ထဲတွင် စမ်းသပ် Customer တစ်ယောက် ထည့်မလား။ တကယ့် Messenger / Telegram သို့ စာမပို့ပါ။"))return;
+ try{
+  const r=await fetch(apiUrl("/api/staging/test-customer"),{method:"POST",headers:{"x-app-pin":PIN}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"စမ်းသပ် Customer မထည့်နိုင်ပါ။");
+  await loadChats(false,false);
+  alert(d.alreadyExists?"စမ်းသပ် Customer ရှိပြီးသားပါ။":"Staging စမ်းသပ် Customer ထည့်ပြီးပါပြီ။ Inbox နှင့် Customers တွင် ကြည့်နိုင်ပါပြီ။");
+ }catch(e){alert(e.message)}
 }
 function renderCustomers(){
  const q=el("customerSearch").value.trim().toLowerCase();
