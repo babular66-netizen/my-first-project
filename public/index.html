@@ -838,7 +838,7 @@ async function addPurchase(){
 }
 async function deletePurchase(id){if(!confirm("ဒီ Purchase မှတ်တမ်းကို ဖျက်မလား။"))return;try{const r=await fetch(apiUrl("/api/purchases/"+id),{method:"DELETE",headers:{"x-app-pin":PIN}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"ဖျက်မရပါ။");await loadPurchases()}catch(e){alert(e.message)}}
 async function completeFollowUp(){
- if(!editingCustomerId)return;try{const r=await fetch(apiUrl("/api/customers/"+encodeURIComponent(editingCustomerId)+"/follow-up/complete"),{method:"POST",headers:{"x-app-pin":PIN}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Follow-up မပြီးဆုံးနိုင်ပါ။");el("profileFollowUpAt").value="";el("profileFollowUpNote").value="";await loadChats();alert("Follow-up ပြီးဆုံးကြောင်း မှတ်တမ်းတင်ပြီးပါပြီ။")}catch(e){alert(e.message)}
+ if(!editingCustomerId)return;try{const r=await fetch(apiUrl("/api/customers/"+encodeURIComponent(editingCustomerId)+"/follow-up/complete"),{method:"POST",headers:{"x-app-pin":PIN}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Follow-up မပြီးဆုံးနိုင်ပါ။");el("profileFollowUpAt").value="";el("profileFollowUpNote").value="";while(pollBusy)await new Promise(resolve=>setTimeout(resolve,100));await loadChats(false,false);el("profileFollowUpAt").value="";el("profileFollowUpNote").value="";alert("Follow-up ပြီးဆုံးကြောင်း မှတ်တမ်းတင်ပြီးပါပြီ။")}catch(e){alert(e.message)}
 }
 async function toggleCustomerAI(){
  if(!editingCustomerId)return;const c=chats.find(x=>String(x.id)===String(editingCustomerId));if(!c)return;await setCustomerAI(c,!c.aiEnabled);el("profileAiToggle").textContent=c.aiEnabled?"AI ON":"AI OFF";
