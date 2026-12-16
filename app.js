@@ -1255,8 +1255,40 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
   const pid = String(userId);
   const conversationId = `${platform}:${pid}`;
   const ready = isClearRegistrationIntent(messageText);
-  const existing = await pool.query(`SELECT status FROM onboarding_package_deliveries WHERE conversation_id = $1`, [conversationId]);
+  const existing = await pool.query(`SELECT status, updated_at FROM onboarding_package_deliveries WHERE conversation_id = $1`, [conversationId]);
   if (existing.rowCount) {
+    // A delivery may have been interrupted after an external send but before its state was saved.
+    // Never replay a partially sent package automatically: after a 10-minute idle lease,
+    // move it to Admin review and pause automation for this customer.
+    if (existing.rows[0].status === "started") {
+      const stale = await pool.query(
+        `UPDATE onboarding_package_deliveries
+         SET status='needs_admin',
+             last_error='Package delivery stalled; manual review required to avoid duplicate messages',
+             updated_at=NOW()
+         WHERE conversation_id=$1 AND status='started'
+           AND updated_at < NOW() - INTERVAL '10 minutes'
+         RETURNING conversation_id`,
+        [conversationId]
+      );
+      if (stale.rowCount) {
+        await setAdminHandoff(pid, true, "Onboarding Package ပို့ဆောင်မှု ရပ်တန့်နေသည်။ ထပ်မပို့ဘဲ Admin စစ်ဆေးရန်", platform);
+        const holding = neutralHoldingReply(messageText);
+        try {
+          if (platform === "messenger") {
+            const sent = await sendMessengerText(pid, holding);
+            await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" });
+          } else if (TELEGRAM_BOT_TOKEN) {
+            const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: holding }), signal: AbortSignal.timeout(30000) });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && data.ok) await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: holding, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" });
+          }
+        } catch (notifyErr) {
+          console.error("Onboarding stalled-delivery notice failed:", conversationId, notifyErr.message);
+        }
+      }
+      return true;
+    }
     if (existing.rows[0].status === "completed" && !/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) return false;
     if (/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) {
       await setAdminHandoff(pid, true, "Onboarding Package ပို့ပြီးနောက် Manager ဆက်သွယ်ရန် ထပ်မံတောင်းဆိုမှု", platform);
