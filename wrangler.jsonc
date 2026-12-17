@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mrm-webhook-bridge",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  "queues": {
+    "producers": [
+      {
+        "binding": "MESSENGER_QUEUE",
+        "queue": "mrm-messenger-events"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "mrm-messenger-events",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3
+      }
+    ]
+  }
+}
