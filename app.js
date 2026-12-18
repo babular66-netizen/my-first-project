@@ -2503,13 +2503,25 @@ app.post("/api/staging/test-message", checkPin, asyncRoute(async (req, res) => {
   const conversation = await pool.query("SELECT ai_enabled, admin_handoff FROM conversations WHERE id = $1", [conversationId]);
   if (!conversation.rowCount) return res.status(404).json({ error: "Staging test customer မရှိပါ။" });
   await saveMessage({ platform: "test", userId, userName: "Staging Test Customer", direction: "incoming", text, deliveryStatus: "received" });
+  if (!conversation.rows[0].ai_enabled) {
+    return res.json({ ok: true, simulated: true, aiSkipped: "disabled" });
+  }
+  if (conversation.rows[0].admin_handoff) {
+    return res.json({ ok: true, simulated: true, aiSkipped: "admin_handoff" });
+  }
+  if (!process.env.OPENROUTER_API_KEY) {
+    console.error("STAGING_AI_TEST_BLOCKED: OPENROUTER_API_KEY is not configured");
+    return res.status(503).json({ ok: false, simulated: true, aiUnavailable: true, error: "Staging AI API key is not configured." });
+  }
   let reply = await getMessengerAIReply(userId, text, "test");
+  if (!reply) {
+    return res.status(502).json({ ok: false, simulated: true, aiUnavailable: true, error: "AI provider did not return a reply." });
+  }
   let needsAdmin = false;
-  if (reply && reply.startsWith(ADMIN_REVIEW_MARKER)) {
+  if (reply.startsWith(ADMIN_REVIEW_MARKER)) {
     needsAdmin = true;
     reply = reply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(text);
   }
-  if (!reply) reply = neutralHoldingReply(text);
   reply = reply.replace(/\[\[SEND_MEDIA:\d+\]\]/g, "").trim() || neutralHoldingReply(text);
   await saveMessage({ platform: "test", userId, userName: "Staging Test Customer", direction: "outgoing", text: reply, actor: { name: "MRM AI" }, deliveryStatus: "simulated" });
   if (needsAdmin) await setAdminHandoff(userId, true, "AI က Admin စစ်ဆေးရန် လွှဲထားသည်", "test");
