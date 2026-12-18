@@ -335,7 +335,7 @@ async function initDb() {
 
   // Repair older Staging simulator uploads created before media metadata was attached.
   // This is strictly limited to the synthetic test conversation on the Staging Render service.
-  if (process.env.RENDER_SERVICE_ID === "srv-dcglcggu01pc73e6s00g") {
+  if (process.env.RENDER_SERVICE_ID === "srv-dcglcggu01pc73e6s00g" || process.env.RENDER_EXTERNAL_URL === "https://mrm-inbox-staging-no-db.onrender.com") {
     const mediaRepair = await pool.query(`
       UPDATE messages m
       SET media_type = CASE
