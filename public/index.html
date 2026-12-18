@@ -348,7 +348,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 <div class="modal-backdrop" id="mediaViewerModal"><div class="modal" style="width:min(900px,100%);max-height:94dvh">
  <div class="modalhead"><span id="mediaViewerTitle">Media Preview</span><button class="iconbtn" onclick="closeMediaViewer()">✕</button></div>
  <div id="mediaViewerStage" style="display:grid;place-items:center;overflow:auto;max-height:68dvh;background:#08090c;border-radius:12px;padding:8px">
-  <img id="mediaViewerImage" style="display:none;max-width:100%;max-height:65dvh;object-fit:contain;transform:scale(1);transform-origin:center">
+  <img id="mediaViewerImage" style="display:none;width:auto;height:auto;max-width:100%;max-height:65dvh;object-fit:contain;transform-origin:center">
   <video id="mediaViewerVideo" controls style="display:none;max-width:100%;max-height:65dvh"></video>
   <audio id="mediaViewerAudio" controls style="display:none;max-width:100%"></audio>
  </div>
@@ -561,17 +561,17 @@ let viewerUrl="",viewerName="media",viewerScale=1,viewerBlob=null;
 async function openMediaViewer(id){
  const message=(chats.find(c=>String(c.id)===String(activeId))?.messages||[]).find(m=>Number(m.id)===Number(id));if(!message)return;
  viewerName=message.mediaName||message.text||"media";viewerScale=1;viewerBlob=null;
- const image=el("mediaViewerImage"),video=el("mediaViewerVideo"),audio=el("mediaViewerAudio");image.style.display="none";video.style.display="none";audio.style.display="none";image.style.transform="scale(1)";
+ const image=el("mediaViewerImage"),video=el("mediaViewerVideo"),audio=el("mediaViewerAudio");image.style.display="none";video.style.display="none";audio.style.display="none";image.style.transform="none";image.removeAttribute("width");image.removeAttribute("height");
  try{
   let url=message.mediaUrl||"";
   if(url.startsWith("/api/media/")){const r=await fetch(apiUrl(url),{headers:{"x-app-pin":PIN}});if(!r.ok)throw Error("Media ရယူမရပါ။ HTTP "+r.status);viewerBlob=await r.blob();viewerUrl=URL.createObjectURL(viewerBlob)}else{if(!isSafeMetaMediaUrl(url))throw Error("လုံခြုံရေးအတွက် ဒီ Media URL ကို ဖွင့်ခွင့်မပြုပါ။");viewerUrl=url}
   el("mediaViewerTitle").textContent=viewerName;
-  if(message.mediaType==="video"||message.mediaType==="animation"){video.src=viewerUrl;video.style.display="block"}else if(message.mediaType==="audio"||message.mediaType==="voice"){audio.src=viewerUrl;audio.style.display="block"}else{image.src=viewerUrl;image.style.display="block"}
+  if(message.mediaType==="video"||message.mediaType==="animation"){video.src=viewerUrl;video.style.display="block"}else if(message.mediaType==="audio"||message.mediaType==="voice"){audio.src=viewerUrl;audio.style.display="block"}else{image.src=viewerUrl;image.style.display="block";if(typeof image.decode==="function"){try{await image.decode()}catch{}}if(!image.naturalWidth)throw Error("ပုံဖိုင်ကို ပြသမရပါ။")}
   el("mediaViewerModal").classList.add("open");
  }catch(e){alert(e.message)}
 }
-function zoomMedia(delta){viewerScale=Math.min(3,Math.max(.5,viewerScale+delta));el("mediaViewerImage").style.transform=`scale(${viewerScale})`}
-function closeMediaViewer(){el("mediaViewerModal").classList.remove("open");const v=el("mediaViewerVideo"),a=el("mediaViewerAudio");v.pause();a.pause();v.removeAttribute("src");a.removeAttribute("src");el("mediaViewerImage").removeAttribute("src");if(viewerBlob&&viewerUrl.startsWith("blob:"))URL.revokeObjectURL(viewerUrl);viewerUrl="";viewerBlob=null}
+function zoomMedia(delta){viewerScale=Math.min(3,Math.max(.5,viewerScale+delta));el("mediaViewerImage").style.transform=viewerScale===1?"none":`scale(${viewerScale})`}
+function closeMediaViewer(){el("mediaViewerModal").classList.remove("open");const v=el("mediaViewerVideo"),a=el("mediaViewerAudio");v.pause();a.pause();v.removeAttribute("src");a.removeAttribute("src");el("mediaViewerImage").removeAttribute("src");el("mediaViewerImage").style.transform="none";if(viewerBlob&&viewerUrl.startsWith("blob:"))URL.revokeObjectURL(viewerUrl);viewerUrl="";viewerBlob=null}
 async function downloadViewerMedia(){
  if(!viewerUrl)return;try{let blob=viewerBlob;if(!blob){const r=await fetch(viewerUrl);if(!r.ok)throw Error("Download မရပါ။");blob=await r.blob()}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=viewerName||"media";a.click();URL.revokeObjectURL(url)}catch{window.open(viewerUrl,"_blank")}
 }
