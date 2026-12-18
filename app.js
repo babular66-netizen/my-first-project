@@ -2696,6 +2696,7 @@ app.get("/api/chats", checkPin, async (req, res) => {
     const msgRes = await pool.query(`
       SELECT m.id, m.conversation_id, m.direction, m.text, m.created_at,
              m.media_type, m.media_url, m.media_name, m.media_mime, m.media_size, m.media_file_id,
+             b.message_id AS blob_message_id, b.mime_type AS blob_mime, b.file_name AS blob_name, b.file_size AS blob_size,
              m.actor_user_id, m.actor_name, m.platform_message_id, m.delivery_status
       FROM unnest($1::text[]) AS ids(conversation_id)
       CROSS JOIN LATERAL (
@@ -2705,6 +2706,7 @@ app.get("/api/chats", checkPin, async (req, res) => {
         FROM messages WHERE conversation_id = ids.conversation_id
         ORDER BY id DESC LIMIT 30
       ) m
+      LEFT JOIN message_media_blobs b ON b.message_id = m.id
       ORDER BY m.conversation_id, m.id ASC
     `, [conversationIds]);
     const totalsRes = await pool.query(`
@@ -2723,11 +2725,11 @@ app.get("/api/chats", checkPin, async (req, res) => {
         direction: m.direction,
         text: m.text,
         time: new Date(m.created_at).toISOString(),
-        mediaType: m.media_type || "",
-        mediaUrl: m.media_url || (m.media_file_id ? `/api/media/${m.id}` : ""),
-        mediaName: m.media_name || "",
-        mediaMime: m.media_mime || "",
-        mediaSize: Number(m.media_size || 0),
+        mediaType: m.media_type || (String(m.blob_mime || m.media_mime || "").startsWith("image/") ? "image" : String(m.blob_mime || m.media_mime || "").startsWith("video/") ? "video" : String(m.blob_mime || m.media_mime || "").startsWith("audio/") ? "audio" : ""),
+        mediaUrl: m.media_url || (m.media_file_id || m.blob_message_id ? `/api/media/${m.id}` : ""),
+        mediaName: m.media_name || m.blob_name || "",
+        mediaMime: m.media_mime || m.blob_mime || "",
+        mediaSize: Number(m.media_size || m.blob_size || 0),
         mediaFileId: m.media_file_id || "",
         actorUserId: m.actor_user_id,
         actorName: m.actor_name || "",
@@ -2792,15 +2794,18 @@ app.get("/api/chats/:id/messages", checkPin, async (req, res) => {
     const allowed = await pool.query(`SELECT id, platform FROM conversations WHERE id = $1 AND ($3::text = 'owner' OR ($3::text = 'admin' AND assigned_to IS NULL) OR assigned_to = $2)`, [conversationId, req.auth.id, req.auth.role]);
     if (!allowed.rowCount) return res.status(404).json({ error: "Conversation not found" });
     const result = await pool.query(
-      `SELECT id, direction, text, created_at, media_type, media_url, media_name, media_mime, media_size, media_file_id, actor_name, delivery_status
-       FROM messages WHERE conversation_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3`,
+      `SELECT m.id, m.direction, m.text, m.created_at, m.media_type, m.media_url, m.media_name, m.media_mime, m.media_size, m.media_file_id,
+              b.message_id AS blob_message_id, b.mime_type AS blob_mime, b.file_name AS blob_name, b.file_size AS blob_size, m.actor_name, m.delivery_status
+       FROM messages m LEFT JOIN message_media_blobs b ON b.message_id = m.id
+       WHERE m.conversation_id = $1 AND m.id < $2 ORDER BY m.id DESC LIMIT $3`,
       [conversationId, beforeId, limit + 1]
     );
     const hasMore = result.rows.length > limit;
     const rows = result.rows.slice(0, limit).reverse().map(m => ({
       id: m.id, direction: m.direction, text: m.text, time: new Date(m.created_at).toISOString(),
-      mediaType: m.media_type || "", mediaUrl: m.media_url || (m.media_file_id ? `/api/media/${m.id}` : ""),
-      mediaName: m.media_name || "", mediaMime: m.media_mime || "", mediaSize: Number(m.media_size || 0), actorName: m.actor_name || "", deliveryStatus: m.delivery_status || "",
+      mediaType: m.media_type || (String(m.blob_mime || m.media_mime || "").startsWith("image/") ? "image" : String(m.blob_mime || m.media_mime || "").startsWith("video/") ? "video" : String(m.blob_mime || m.media_mime || "").startsWith("audio/") ? "audio" : ""),
+      mediaUrl: m.media_url || (m.media_file_id || m.blob_message_id ? `/api/media/${m.id}` : ""),
+      mediaName: m.media_name || m.blob_name || "", mediaMime: m.media_mime || m.blob_mime || "", mediaSize: Number(m.media_size || m.blob_size || 0), actorName: m.actor_name || "", deliveryStatus: m.delivery_status || "",
     }));
     res.json({ messages: rows, hasMore });
   } catch (err) { console.error("Load older messages error:", err); res.status(500).json({ error: err.message }); }
