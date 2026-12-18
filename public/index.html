@@ -255,8 +255,8 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
   <div class="settingrow" style="margin-top:10px"><div><b>Admin Accounts</b><small>Main Admin က Admin / Staff account များ စီမံရန်</small></div><button class="action" onclick="openAdminUsers()">ဖွင့်ရန်</button></div>
   <div class="settingrow" style="margin-top:10px"><div><b>Admin Devices / Sessions</b><small>ဝင်ထားသော Device များ စစ်ဆေး/ပိတ်ရန်</small></div><button class="action" onclick="openAdminSessions()">ကြည့်ရန်</button></div>
   <div class="settingrow" style="margin-top:10px"><div><b>AI Media Library</b><small>AI က Customer ထံ ပို့နိုင်မည့် ပုံ/ဗီဒီယို/ဖိုင်များ</small></div><button class="action" onclick="openMediaLibrary()">ဖွင့်ရန်</button></div>
-  <div class="settingrow" style="margin-top:10px"><div><b>Registration Guide ပုံ ၁</b><small id="onboardingGuide1Status">ပုံ ၁ မတင်ရသေးပါ</small></div><button class="action" onclick="document.getElementById('onboardingGuide1Input').click()">ပုံ ၁ ရွေးရန်</button></div>
-  <div class="settingrow"><div><b>Registration Guide ပုံ ၂</b><small id="onboardingGuide2Status">ပုံ ၂ မတင်ရသေးပါ</small></div><button class="action" onclick="document.getElementById('onboardingGuide2Input').click()">ပုံ ၂ ရွေးရန်</button></div>
+  <div class="settingrow" style="margin-top:10px"><div><b>Registration Guide ပုံ ၁</b><small id="onboardingGuide1Status">ပုံ ၁ မတင်ရသေးပါ</small><img id="onboardingGuide1Preview" alt="Registration Guide 1" style="display:none;max-width:180px;max-height:220px;object-fit:contain;margin-top:8px;border-radius:8px"></div><button class="action" onclick="document.getElementById('onboardingGuide1Input').click()">ပုံ ၁ ရွေးရန်</button></div>
+  <div class="settingrow"><div><b>Registration Guide ပုံ ၂</b><small id="onboardingGuide2Status">ပုံ ၂ မတင်ရသေးပါ</small><img id="onboardingGuide2Preview" alt="Registration Guide 2" style="display:none;max-width:180px;max-height:220px;object-fit:contain;margin-top:8px;border-radius:8px"></div><button class="action" onclick="document.getElementById('onboardingGuide2Input').click()">ပုံ ၂ ရွေးရန်</button></div>
   <input id="onboardingGuide1Input" type="file" accept="image/*" hidden onchange="uploadOnboardingGuide(1,this)">
   <input id="onboardingGuide2Input" type="file" accept="image/*" hidden onchange="uploadOnboardingGuide(2,this)">
   <div class="settingrow" style="margin-top:10px"><div><b>Admin Activity Log</b><small>ဘယ်သူက ဘာလုပ်ခဲ့သလဲ စစ်ရန်</small></div><button class="action" onclick="openAuditLogs()">ကြည့်ရန်</button></div>
@@ -696,6 +696,7 @@ async function uploadOnboardingGuide(number,input){
  try{
   if(status)status.textContent="ပုံချုံ့ပြီး သိမ်းဆည်းနေသည်...";
   const dataUrl=await compressOnboardingImage(file);
+  const preview=el("onboardingGuide"+number+"Preview");if(preview){preview.src=dataUrl;preview.style.display="block";}
   const response=await fetch(apiUrl("/api/onboarding-assets/upload"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({title,fileBase64:dataUrl})});
   const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"ပုံသိမ်းမရပါ။");
   if(status)status.textContent="ပုံ "+number+" သိမ်းပြီးပါပြီ";
