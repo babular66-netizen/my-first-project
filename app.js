@@ -339,19 +339,19 @@ async function initDb() {
     await pool.query(`
       UPDATE messages m
       SET media_type = CASE
-            WHEN LOWER(COALESCE(b.mime_type, '')) LIKE 'image/%' THEN 'image'
-            WHEN LOWER(COALESCE(b.mime_type, '')) LIKE 'video/%' THEN 'video'
-            WHEN LOWER(COALESCE(b.mime_type, '')) LIKE 'audio/%' THEN 'audio'
+            WHEN LOWER(COALESCE(b.mime_type, m.media_mime, '')) LIKE 'image/%' THEN 'image'
+            WHEN LOWER(COALESCE(b.mime_type, m.media_mime, '')) LIKE 'video/%' THEN 'video'
+            WHEN LOWER(COALESCE(b.mime_type, m.media_mime, '')) LIKE 'audio/%' THEN 'audio'
             ELSE m.media_type
           END,
           media_url = '/api/media/' || m.id::text,
-          media_name = COALESCE(NULLIF(m.media_name, ''), b.file_name),
-          media_mime = COALESCE(NULLIF(m.media_mime, ''), b.mime_type),
-          media_size = CASE WHEN m.media_size = 0 THEN b.file_size ELSE m.media_size END
+          media_name = COALESCE(NULLIF(b.file_name, ''), NULLIF(m.media_name, ''), 'Media file'),
+          media_mime = COALESCE(NULLIF(b.mime_type, ''), m.media_mime),
+          media_size = CASE WHEN b.file_size > 0 THEN b.file_size ELSE m.media_size END
       FROM message_media_blobs b
       WHERE b.message_id = m.id
         AND m.conversation_id = 'test:staging-demo-customer'
-        AND (m.media_type = '' OR m.media_url = '')
+
     `);
   }
   await pool.query(`
