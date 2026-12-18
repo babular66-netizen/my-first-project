@@ -1374,7 +1374,8 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
     return true;
   }
   if (!ready) return false;
-  const claimed = await pool.query(`INSERT INTO onboarding_package_deliveries (conversation_id, platform, user_id, status) VALUES ($1,$2,$3,'started') ON CONFLICT (conversation_id) DO NOTHING RETURNING conversation_id`, [conversationId, platform, pid]);
+  const deliveryPlatform = platform === "test" ? "messenger" : platform;
+  const claimed = await pool.query(`INSERT INTO onboarding_package_deliveries (conversation_id, platform, user_id, status) VALUES ($1,$2,$3,'started') ON CONFLICT (conversation_id) DO NOTHING RETURNING conversation_id`, [conversationId, deliveryPlatform, pid]);
   if (!claimed.rowCount) return true;
   const assetPlatform = platform === "test" ? "messenger" : platform;
   const assets = await pool.query(`SELECT * FROM media_library WHERE platform = $1 AND is_active = TRUE AND title IN ('MRM Registration Guide 1','MRM Registration Guide 2') ORDER BY title`, [assetPlatform]);
