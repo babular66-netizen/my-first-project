@@ -774,8 +774,9 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
   // free-router model variation producing broken Burmese for simple facts.
   const normalizedQuestion = String(messageText || "").normalize("NFKC").toLowerCase()
     .replace(/[.!?၊။,\s]+/g, "");
-  if (platform === "test" && /(ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်ကနေစလုပ်|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ)/i.test(String(messageText || ""))) {
-    return "စတင်လုပ်ကိုင်ဖို့ အရင်ဆုံး စာရင်းသွင်းရပါမယ်။ MRM မှာ လုပ်ငန်းစဉ်ကို နားလည်စေဖို့ ၂ ရက် အခမဲ့ လေ့ကျင့်ခွင့်ရှိပါတယ်။ စာရင်းသွင်းနည်းလမ်းနဲ့ လမ်းညွှန်ပုံတွေကို အဆင့်လိုက် ပို့ပေးပါမယ်။";
+  const asksStartingLevel = /(ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်အဆင့်ကိုရွေး|ဘယ်အဆင့်ကစသင့်|ဘယ်ကနေစလုပ်|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ)/i.test(normalizedQuestion);
+  if (asksStartingLevel) {
+    return "အခုမှ စတင်မယ်ဆိုရင် အရင်ဆုံး ၂ ရက် အခမဲ့ လေ့ကျင့်ကာလကို စမ်းသုံးကြည့်ပါ။ လေ့ကျင့်ကာလပြီးမှ ကိုယ်တတ်နိုင်တဲ့ ပမာဏနဲ့ ကိုက်ညီတဲ့ M1၊ M2၊ M3 သို့မဟုတ် M4 အဆင့်ကို ရွေးချယ်နိုင်ပါတယ်။ M1 အဆင့်ရဲ့ အပ်ငွေက ၂၇,၀၀၀ ကျပ် ဖြစ်ပါတယ်။ ဘယ်အဆင့်ကိုမှ မဖြစ်မနေ ရွေးချယ်ရတာ မဟုတ်ပါဘူး။";
   }
 
   const dailyMaximumMatch = normalizedQuestion.match(/m([1-4])/);
