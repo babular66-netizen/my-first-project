@@ -1344,6 +1344,17 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
       }
       return false;
     }
+    // A customer may ask how to start again after an older onboarding flow
+    // incorrectly marked the package completed before registration was confirmed.
+    // Re-open only on an explicit registration/start intent, then send the package
+    // through the normal guarded delivery path.
+    if (existingStatus === "completed" && ready && !asksManager) {
+      await pool.query(
+        `DELETE FROM onboarding_package_deliveries WHERE conversation_id=$1 AND status='completed'`,
+        [conversationId]
+      );
+      return trySendOnboardingPackage(platform, userId, messageText, userName);
+    }
     if (existingStatus === "completed" && !asksManager) return false;
     if (asksManager) {
       await setAdminHandoff(pid, true, "Onboarding Package ပြီးနောက် Manager ဆက်သွယ်ရန် ထပ်မံတောင်းဆိုမှု", platform);
