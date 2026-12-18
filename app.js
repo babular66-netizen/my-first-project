@@ -687,76 +687,16 @@ function isTelegramKeywordReply(messageText = "") {
 
 function getAutoReply(messageText = "", customReplyText = "") {
   if (customReplyText && customReplyText.trim()) return customReplyText.trim();
-
-  const text = String(messageText).trim().toLowerCase();
-
-  const adminKeywords = [
-    "admin", "လူ", "ဆက်သွယ်", "ဖုန်း", "contact", "human", "support",
-    "viber", "telegram", "tg", "တယ်လီဂရမ်", "လင့်", "username"
-  ];
-
-  if (adminKeywords.some((word) => text.includes(word))) {
-    return (
-      "ဟုတ်ကဲ့ပါခင်ဗျာ။ Admin ထံသို့ တိုက်ရိုက် ဆက်သွယ်နိုင်ပါပြီ။ 👤💬\n\n" +
-      `•📲 Telegram Username: ${TELEGRAM_HANDLE}\n` +
-      `•🔗 Telegram Link: ${TELEGRAM_LINK}\n\n` +
-      "အထက်ပါ Telegram မှ တစ်ဆင့် Admin ထံ တိုက်ရိုက် မက်ဆေ့ချ်ပို့ပြီး အသေးစိတ် မေးမြန်းဆွေးနွေးနိုင်ပါတယ် ခင်ဗျာ။"
-    );
-  }
-
-  const priceKeywords = [
-    "ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး", "price", "cost",
-    "ဘယ်လောက်", "ဝင်ငွေ", "m1", "m2", "m3", "m4", "level"
-  ];
-
-  if (priceKeywords.some((word) => text.includes(word))) {
-    return (
-      "MRM Online Marketing ၏ M Level အဆင့် အလိုက် ဈေးနှုန်းနှင့် နေ့စဉ်ဝင်ငွေ အသေးစိတ်မှာ- 💰 📊\n\n" +
-      "• အလုပ်သင်ကာလ: ၂ ရက် (Free)\n" +
-      "• M1: ၂၇,၀၀၀ ကျပ် · တစ်နေ့ ၆ Tasks · တစ်ခု ၁၅၀ ကျပ် · အပြည့်လုပ်လျှင် ၉၀၀ ကျပ်\n" +"• M2: ၁၂၀,၀၀၀ ကျပ် · တစ်နေ့ ၁၀ Tasks · တစ်ခု ၄၀၀ ကျပ် · အပြည့်လုပ်လျှင် ၄,၀၀၀ ကျပ်\n" +
-      "• M3: ၄၀၀,၀၀၀ ကျပ် · တစ်နေ့ ၁၅ Tasks · တစ်ခု ၉၀၀ ကျပ် · အပြည့်လုပ်လျှင် ၁၃,၅၀၀ ကျပ်\n" +
-      "• M4: ၈၀၀,၀၀၀ ကျပ် · တစ်နေ့ ၂၀ Tasks · တစ်ခု ၁,၄၀၀ ကျပ် · အပြည့်လုပ်လျှင် ၂၈,၀၀၀ ကျပ်\n\n" +
-      "•📌 အလုပ်ကာလသက်တမ်း: ၁ နှစ်\n" +
-      "မှတ်ချက်: အထက်ပါနေ့စဉ်ပမာဏသည် Tasks အားလုံး ပြီးမြောက်မှသာ ရရှိနိုင်သည့် စုစုပေါင်းဖြစ်ပြီး အာမခံဝင်ငွေ မဟုတ်ပါ။\n\n" +
-      `•အသေးစိတ် ဆက်သွယ်လိုပါက Telegram ( ${TELEGRAM_HANDLE}): ${TELEGRAM_LINK} သို့မဟုတ် 'admin' ဟု ရိုက်ပို့ပေးပါခင်ဗျာ။`
-    );
-  }
-
-  const serviceKeywords = [
-    "ဝန်ဆောင်မှု", "service", "services", "ဘာတွေလုပ်", "အကြောင်း",
-    "အလုပ်သင်", "free", "သက်တမ်း", "ဝန်ထမ်း"
-  ];
-
-  if (serviceKeywords.some((word) => text.includes(word))) {
-    return (
-      "MRM Online Marketing မှ စီစဉ်ပေးထားသော အစီအစဉ်နှင့် အဆင့်များမှာ- 🚀 📋\n\n" +
-      "• ပထမအလုပ်သင်ကာလ: ၂ ရက် (Free)\n" +
-      "• အဆင့်များ: M1, M2, M3, M4 (သင်တန်းပြီးနောက် မိမိနှင့်ကိုက်ညီသည့်အဆင့် ရွေးချယ်နိုင်သည်)\n" +
-      "• Task: သတ်မှတ်ထားသော Video ကို Like လုပ်ရန်ဖြစ်ပြီး Video အဆုံးထိကြည့်ရန် သို့မဟုတ် Screenshot ပို့ရန် မလိုပါ။\n" +
-      "• Task အသစ်များ နံနက် ၆ နာရီတွင် ပြန်စပြီး ည ၁၀ နာရီမတိုင်မီ ပြီးစီးရမည်။ မပြီးသော Task များ နောက်နေ့သို့ မရွှေ့ပါ။ ပြီးစီးသော Task များကိုသာ တွက်ချက်သည်။\n" +
-      "• အလုပ်ကာလသက်တမ်း: ၁ နှစ်\n\n" +
-      "ဈေးနှုန်းနှင့် ဝင်ငွေ အသေးစိတ်ကို ကြည့်လိုပါက 'ဈေးနှုန်း' ဟု ရိုက်ပို့နိုင်ပြီး။ " +
-      `•Admin နှင့် ဆက်သွယ်လိုပါက Telegram ( ${TELEGRAM_HANDLE}): ${TELEGRAM_LINK} သို့ လာရောက်နိုင်ပါတယ်ခင်ဗျာ။`
-    );
-  }
-
-  const greetings = ["မင်္ဂလာပါ", "mingalarpar", "hello", "hi", "hey", "ဟယ်လို", "မင်္ဂလာ"];
-  if (greetings.some((word) => text.includes(word))) {
-    return (
-      "မင်္ဂလာပါခင်ဗျာ 🙏✨\n" +
-      "MRM Online Marketing မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။\n\n" +
-      "သိလိုသော အချက်အလက်ကို ရွေးချယ် မေးမြန်းနိုင်ပါတယ်-\n" +
-      "• 'ဈေးနှုန်း' - M1-M4 ဈေးနှုန်း နှင့် နေ့စဉ်ဝင်ငွေများ ကြည့်ရန်\n" +
-      "• 'ဝန်ဆောင်မှု' - အလုပ်သင်ကာလ၊ Level နှင့် ၁ နှစ်သက်တမ်း အကြောင်း သိရန်\n" +
-      "• 'admin' - Telegram မှတစ်ဆင့် လူ ကိုယ်တိုင် ဆက်သွယ်ရန်"
-    );
-  }
-
-  return (
-    "မင်္ဂလာပါခင်ဗျာ။ မက်ဆေ့ချ် ပို့ပေးတဲ့ အတွက် ကျေးဇူးတင်ပါတယ်။ 😊\n\n" +
-    "'မင်္ဂလာပါ'၊ 'ဈေးနှုန်း'၊ 'ဝန်ဆောင်မှု' သို့မဟုတ် 'admin' ဟု ရိုက်ပြီး မေးမြန်းနိုင်ပါတယ်။\n" +
-    `•📲 Telegram: ${TELEGRAM_HANDLE} ( ${TELEGRAM_LINK})`
-  );
+  const text = String(messageText || "").trim().toLowerCase();
+  const asksForAdmin = ["admin", "human", "person", "support", "contact", "ဖုန်း", "လူကိုယ်တိုင်", "လူနဲ့", "လူနှင့်", "တာဝန်ရှိသူ", "ဆက်သွယ်", "တယ်လီဂရမ်", "telegram", "viber"].some(word => text.includes(word));
+  if (asksForAdmin) return "ဟုတ်ကဲ့ပါခင်ဗျာ။ Admin နဲ့ တိုက်ရိုက်ဆက်သွယ်နိုင်ပါတယ်။\n" + `Telegram: ${TELEGRAM_HANDLE}\n${TELEGRAM_LINK}`;
+  const priceKeywords = ["ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး", "price", "cost", "ဘယ်လောက်", "ဝင်ငွေ", "m1", "m2", "m3", "m4", "level"];
+  if (priceKeywords.some(word => text.includes(word))) return "M Level အလိုက် အချက်အလက်များမှာ-\n\nM1 — ၂၇,၀၀၀ ကျပ်၊ တစ်နေ့ ၆ Tasks၊ တစ်ခု ၁၅၀ ကျပ်။\nM2 — ၁၂၀,၀၀၀ ကျပ်၊ တစ်နေ့ ၁၀ Tasks၊ တစ်ခု ၄၀၀ ကျပ်။\nM3 — ၄၀၀,၀၀၀ ကျပ်၊ တစ်နေ့ ၁၅ Tasks၊ တစ်ခု ၉၀၀ ကျပ်။\nM4 — ၈၀၀,၀၀၀ ကျပ်၊ တစ်နေ့ ၂၀ Tasks၊ တစ်ခု ၁,၄၀၀ ကျပ်။\n\nအလုပ်သင်ကာလ ၂ ရက် အခမဲ့ဖြစ်ပါတယ်။ ရရှိငွေသည် ပြီးမြောက်သော Task အရေအတွက်ပေါ် မူတည်ပြီး အာမခံဝင်ငွေ မဟုတ်ပါ။";
+  const serviceKeywords = ["ဝန်ဆောင်မှု", "service", "services", "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်", "free", "သက်တမ်း", "ဝန်ထမ်း", "task"];
+  if (serviceKeywords.some(word => text.includes(word))) return "MRM Online Marketing မှာ သတ်မှတ်ပေးထားတဲ့ Video ကို Like လုပ်ပေးရတာဖြစ်ပါတယ်။ Video အဆုံးထိကြည့်ရန်၊ Screenshot ပို့ရန် မလိုပါ။\n\nအလုပ်သင်ကာလ ၂ ရက် အခမဲ့ဖြစ်ပြီး သင်တန်းပြီးနောက် M1 မှ M4 အထိ မိမိနှင့်ကိုက်ညီသည့်အဆင့်ကို ရွေးချယ်နိုင်ပါတယ်။\nTask အသစ်များ နေ့စဉ် ည ၁၂ နာရီ (00:00) တွင် ပြန်စပြီး နောက်နေ့ ည ၁၂ နာရီ (00:00) မတိုင်မီ ပြီးစီးရပါမယ်။ မပြီးသော Task များ နောက်နေ့သို့ မရွှေ့ပါ။";
+  const greetings = ["မင်္ဂလာပါ", "mingalarpar", "hello", "hi", "hey", "ဟယ်လို"];
+  if (greetings.some(word => text.includes(word))) return "မင်္ဂလာပါခင်ဗျာ။ MRM Online Marketing မှ ကြိုဆိုပါတယ်။ ဘာအကြောင်း သိလိုပါသလဲခင်ဗျာ။";
+  return "စာပို့ပေးတဲ့အတွက် ကျေးဇူးတင်ပါတယ်ခင်ဗျာ။ ဘယ်အကြောင်း သိလိုတာလဲ ပြောပြပေးပါဦး။";
 }
 
 // =====================================
@@ -935,6 +875,14 @@ You are the natural, warm customer-service voice of MRM Online Marketing.
 Your replies should feel like a thoughtful business owner or experienced staff member personally helping one customer, not like a robot or a scripted call centre.
 
 CUSTOMER EXPERIENCE:
+
+
+CHANNEL-SPECIFIC CONTACT RULES:
+- Never include Telegram, Viber, phone numbers, usernames, or external contact links unless the customer explicitly asks to speak with an Admin/person or asks for contact details.
+- For Messenger customers, never redirect them to Telegram unless they explicitly request Telegram or a human Admin contact.
+- Do not append Admin contact details to ordinary service, task, price, greeting, or fallback replies.
+- If a message is unclear (for example, "task 123"), do not invent what it means or produce garbled text. Ask one short, polite clarification question in the customer's language.
+- TASK TIME RULE: Tasks reset at 00:00 midnight and the task day runs from 00:00 to 00:00. Never state a 6 AM start or 10 PM deadline.
 - Speak naturally, warmly, respectfully and confidently, without sounding overly formal.
 - Follow this configured tone: ${settings.aiTone}.
 - Apply Admin corrections saved in this customer's history; they override generic wording when relevant.
