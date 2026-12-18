@@ -550,14 +550,25 @@ function mediaMarkup(m){
  const url=String(m.mediaUrl||"");const name=escapeHtml(m.mediaName||"Media file");
  if(!url)return `<div class="media-link">${name} · Media ပူးတွဲထားသည်</div>`;
  if(!url.startsWith("/api/media/")&&!isSafeMetaMediaUrl(url))return `<div class="media-link">${name} · လုံခြုံရေးအတွက် Preview ပိတ်ထားသည်</div>`;
- if(url.startsWith("/api/media/"))return `<button class="media-link" onclick="${["image","video","animation","audio","voice"].includes(m.mediaType)?`openMediaViewer(${Number(m.id)})`:`openMedia(${Number(m.id)},'${name}')`}">▶ ${name} · ဖွင့်ရန်</button>`;
+ if(url.startsWith("/api/media/")){if(m.mediaType==="image")return `<button class="media-link" data-inline-media-id="${Number(m.id)}" data-media-name="${name}">ဓာတ်ပုံ · တင်နေသည်...</button>`;return `<button class="media-link" onclick="${["video","animation","audio","voice"].includes(m.mediaType)?`openMediaViewer(${Number(m.id)})`:`openMedia(${Number(m.id)},'${name}')`}">▶ ${name} · ဖွင့်ရန်</button>`;}
  const safe=escapeHtml(url);
  if(m.mediaType==="image")return `<img class="media-preview" loading="lazy" src="${safe}" alt="${name}" onclick="openMediaViewer(${Number(m.id)})" style="cursor:zoom-in">`;
  if(m.mediaType==="video"||m.mediaType==="animation")return `<video class="media-preview" controls preload="metadata" src="${safe}"></video>`;
  if(m.mediaType==="audio"||m.mediaType==="voice")return `<audio controls preload="none" style="max-width:220px" src="${safe}"></audio>`;
  return `<a class="media-link" href="${safe}" target="_blank" rel="noopener">⬇ ${name}</a>`;
 }
+const inlineMediaPreviewUrls=new Map(),inlineMediaPreviewLoading=new Set();
 let viewerUrl="",viewerName="media",viewerScale=1,viewerBlob=null;
+async function hydrateInlineMediaPreviews(){
+ const box=el("messagesBox");if(!box||!PIN)return;
+ for(const node of box.querySelectorAll("[data-inline-media-id]")){
+  const id=Number(node.dataset.inlineMediaId);if(!id||inlineMediaPreviewLoading.has(id))continue;
+  const cached=inlineMediaPreviewUrls.get(id);if(cached){showInlineMediaPreview(node,id,cached);continue}
+  inlineMediaPreviewLoading.add(id);
+  try{const r=await fetch(apiUrl("/api/media/"+id),{headers:{"x-app-pin":PIN}});if(!r.ok)throw Error("Media preview unavailable");const blob=await r.blob();if(!blob.type.startsWith("image/"))throw Error("Not an image");const url=URL.createObjectURL(blob);inlineMediaPreviewUrls.set(id,url);showInlineMediaPreview(node,id,url)}catch(e){if(node.isConnected)node.textContent="ဓာတ်ပုံ · ဖွင့်ရန်"}finally{inlineMediaPreviewLoading.delete(id)}
+ }
+}
+function showInlineMediaPreview(node,id,url){if(!node?.isConnected)return;const img=document.createElement("img");img.className="media-preview";img.src=url;img.alt=node.dataset.mediaName||"ဓာတ်ပုံ";img.loading="lazy";img.style.cursor="zoom-in";img.onclick=()=>openMediaViewer(id);node.replaceWith(img)}
 async function openMediaViewer(id){
  const message=(chats.find(c=>String(c.id)===String(activeId))?.messages||[]).find(m=>Number(m.id)===Number(id));if(!message)return;
  viewerName=message.mediaName||message.text||"media";viewerScale=1;viewerBlob=null;
@@ -607,6 +618,7 @@ function renderMessages(){
    ontouchend="clearTimeout(this.dataset.pressTimer)" ontouchmove="clearTimeout(this.dataset.pressTimer)"
    oncontextmenu="event.preventDefault();openMessageMenu(${Number(m.id)})">
    ${m.mediaType ? mediaMarkup(m) : ""}${escapeHtml(m.text||"")}${m.actorName?`<small class="actor-label">${escapeHtml(m.actorName)}</small>`:""}${m.direction==="outgoing"&&m.deliveryStatus?`<small class="actor-label">${m.deliveryStatus==="read"?"ဖတ်ပြီး":m.deliveryStatus==="delivered"?"ရောက်ရှိပြီး":"ပို့ပြီး"}</small>`:""}</div>`).join("");
+ hydrateInlineMediaPreviews();
  if(wasBottom)box.scrollTop=box.scrollHeight;markRead(c);
 }
 
