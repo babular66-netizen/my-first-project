@@ -692,7 +692,7 @@ function getAutoReply(messageText = "", customReplyText = "") {
   if (asksForAdmin) return "ဟုတ်ကဲ့ပါခင်ဗျာ။ Admin နဲ့ တိုက်ရိုက်ဆက်သွယ်နိုင်ပါတယ်။\n" + `Telegram: ${TELEGRAM_HANDLE}\n${TELEGRAM_LINK}`;
   const priceKeywords = ["ဈေးနှုန်း", "စျေးနှုန်း", "ဈေး", "စျေး", "price", "cost", "ဘယ်လောက်", "ဝင်ငွေ", "m1", "m2", "m3", "m4", "level"];
   if (priceKeywords.some(word => text.includes(word))) return "M Level အလိုက် အချက်အလက်များမှာ-\n\nM1 — ၂၇,၀၀၀ ကျပ်၊ တစ်နေ့ ၆ Tasks၊ တစ်ခု ၁၅၀ ကျပ်။\nM2 — ၁၂၀,၀၀၀ ကျပ်၊ တစ်နေ့ ၁၀ Tasks၊ တစ်ခု ၄၀၀ ကျပ်။\nM3 — ၄၀၀,၀၀၀ ကျပ်၊ တစ်နေ့ ၁၅ Tasks၊ တစ်ခု ၉၀၀ ကျပ်။\nM4 — ၈၀၀,၀၀၀ ကျပ်၊ တစ်နေ့ ၂၀ Tasks၊ တစ်ခု ၁,၄၀၀ ကျပ်။\n\nအလုပ်သင်ကာလ ၂ ရက် အခမဲ့ဖြစ်ပါတယ်။ ရရှိငွေသည် ပြီးမြောက်သော Task အရေအတွက်ပေါ် မူတည်ပြီး အာမခံဝင်ငွေ မဟုတ်ပါ။";
-  const serviceKeywords = ["ဝန်ဆောင်မှု", "service", "services", "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်", "free", "သက်တမ်း", "ဝန်ထမ်း", "task"];
+  const serviceKeywords = ["ဝန်ဆောင်မှု", "service", "services", "ဘာတွေလုပ်", "အကြောင်း", "အလုပ်သင်", "free", "သက်တမ်း", "ဝန်ထမ်း"];
   if (serviceKeywords.some(word => text.includes(word))) return "MRM Online Marketing မှာ သတ်မှတ်ပေးထားတဲ့ Video ကို Like လုပ်ပေးရတာဖြစ်ပါတယ်။ Video အဆုံးထိကြည့်ရန်၊ Screenshot ပို့ရန် မလိုပါ။\n\nအလုပ်သင်ကာလ ၂ ရက် အခမဲ့ဖြစ်ပြီး သင်တန်းပြီးနောက် M1 မှ M4 အထိ မိမိနှင့်ကိုက်ညီသည့်အဆင့်ကို ရွေးချယ်နိုင်ပါတယ်။\nTask အသစ်များ နေ့စဉ် ည ၁၂ နာရီ (00:00) တွင် ပြန်စပြီး နောက်နေ့ ည ၁၂ နာရီ (00:00) မတိုင်မီ ပြီးစီးရပါမယ်။ မပြီးသော Task များ နောက်နေ့သို့ မရွှေ့ပါ။";
   const greetings = ["မင်္ဂလာပါ", "mingalarpar", "hello", "hi", "hey", "ဟယ်လို"];
   if (greetings.some(word => text.includes(word))) return "မင်္ဂလာပါခင်ဗျာ။ MRM Online Marketing မှ ကြိုဆိုပါတယ်။ ဘာအကြောင်း သိလိုပါသလဲခင်ဗျာ။";
