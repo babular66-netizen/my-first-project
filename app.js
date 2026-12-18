@@ -3079,6 +3079,8 @@ async function runStagingWebhookDiagnostics() {
       } catch {}
       console.log("STAGING_TELEGRAM_WEBHOOK_DIAGNOSTICS:", JSON.stringify({
         httpOk: response.ok, apiOk: data.ok === true, webhookTarget,
+        apiErrorCode: data.error_code || null,
+        apiErrorDescription: String(data.description || "").slice(0, 180),
         pendingUpdateCount: Number(result.pending_update_count || 0),
         hasLastError: Boolean(result.last_error_message),
         lastErrorDate: result.last_error_date || null,
@@ -3104,7 +3106,9 @@ async function runStagingWebhookDiagnostics() {
           appId: String(item.id || ""), subscribedFields: Array.isArray(item.subscribed_fields) ? item.subscribed_fields : []
         })) : [],
         errorCode: data.error?.code || null,
-        errorType: data.error?.type || null
+        errorSubcode: data.error?.error_subcode || null,
+        errorType: data.error?.type || null,
+        errorMessage: String(data.error?.message || "").slice(0, 180)
       }));
     } catch (err) {
       console.log("STAGING_MESSENGER_WEBHOOK_DIAGNOSTICS:", JSON.stringify({ requestFailed: true, errorType: err.name || "Error" }));
