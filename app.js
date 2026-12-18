@@ -3065,7 +3065,7 @@ app.use((err, req, res, next) => {
 
 // Staging-only, read-only webhook diagnostics. Never logs access tokens or customer data.
 async function runStagingWebhookDiagnostics() {
-  if (process.env.MRM_STAGING_NO_DB !== "true" || process.env.MRM_RUN_WEBHOOK_DIAGNOSTICS !== "true") return;
+  if (process.env.MRM_RUN_WEBHOOK_DIAGNOSTICS !== "true") return;
   console.log("STAGING_WEBHOOK_DIAGNOSTICS_BEGIN");
   if (TELEGRAM_BOT_TOKEN) {
     try {
