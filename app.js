@@ -332,6 +332,28 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+
+  // Repair older Staging simulator uploads created before media metadata was attached.
+  // This is strictly limited to the synthetic test conversation on the Staging Render service.
+  if (process.env.RENDER_SERVICE_ID === "srv-dcglcggu01pc73e6s00g") {
+    await pool.query(`
+      UPDATE messages m
+      SET media_type = CASE
+            WHEN LOWER(COALESCE(b.mime_type, '')) LIKE 'image/%' THEN 'image'
+            WHEN LOWER(COALESCE(b.mime_type, '')) LIKE 'video/%' THEN 'video'
+            WHEN LOWER(COALESCE(b.mime_type, '')) LIKE 'audio/%' THEN 'audio'
+            ELSE m.media_type
+          END,
+          media_url = '/api/media/' || m.id::text,
+          media_name = COALESCE(NULLIF(m.media_name, ''), b.file_name),
+          media_mime = COALESCE(NULLIF(m.media_mime, ''), b.mime_type),
+          media_size = CASE WHEN m.media_size = 0 THEN b.file_size ELSE m.media_size END
+      FROM message_media_blobs b
+      WHERE b.message_id = m.id
+        AND m.conversation_id = 'test:staging-demo-customer'
+        AND (m.media_type = '' OR m.media_url = '')
+    `);
+  }
   await pool.query(`
     CREATE TABLE IF NOT EXISTS audit_logs (
       id BIGSERIAL PRIMARY KEY,
