@@ -659,7 +659,8 @@ async function saveMessage({ platform, userId, userName, direction, text, media 
 
   const savedMessageId = Number(messageRes?.rows?.[0]?.id || 0);
   if (!savedMessageId) return 0;
-  if (direction === "incoming") {
+  // The staging simulator must stay local: do not send device pushes for synthetic test messages.
+  if (direction === "incoming" && platform !== "test") {
     await sendPushToAllDevices({
       title: `${displayName} (${platform})`,
       body: String(text ?? ""),
