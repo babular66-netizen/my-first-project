@@ -2491,6 +2491,31 @@ app.post("/api/staging/test-customer", checkPin, asyncRoute(async (req, res) => 
   }
 }));
 
+// Staging-only local chat simulator. AI runs normally, but no message is sent to Messenger/Telegram.
+app.post("/api/staging/test-message", checkPin, asyncRoute(async (req, res) => {
+  if (process.env.RENDER_SERVICE_ID !== "srv-dcglcggu01pc73e6s00g") return res.status(404).json({ error: "Not found" });
+  if (req.auth.role !== "owner") return res.status(403).json({ error: "Main Admin only" });
+  const userId = "staging-demo-customer";
+  const text = String(req.body?.text || "").trim();
+  if (!text) return res.status(400).json({ error: "စာသားထည့်ပါ။" });
+  if (text.length > 2000) return res.status(413).json({ error: "စာသားရှည်လွန်းနေပါသည်။" });
+  const conversationId = "test:" + userId;
+  const conversation = await pool.query("SELECT ai_enabled, admin_handoff FROM conversations WHERE id = $1", [conversationId]);
+  if (!conversation.rowCount) return res.status(404).json({ error: "Staging test customer မရှိပါ။" });
+  await saveMessage({ platform: "test", userId, userName: "Staging Test Customer", direction: "incoming", text, deliveryStatus: "received" });
+  let reply = await getMessengerAIReply(userId, text, "test");
+  let needsAdmin = false;
+  if (reply && reply.startsWith(ADMIN_REVIEW_MARKER)) {
+    needsAdmin = true;
+    reply = reply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(text);
+  }
+  if (!reply) reply = neutralHoldingReply(text);
+  reply = reply.replace(/\\[\\[SEND_MEDIA:\\d+\\]\\]/g, "").trim() || neutralHoldingReply(text);
+  await saveMessage({ platform: "test", userId, userName: "Staging Test Customer", direction: "outgoing", text: reply, actor: { name: "MRM AI" }, deliveryStatus: "simulated" });
+  if (needsAdmin) await setAdminHandoff(userId, true, "AI က Admin စစ်ဆေးရန် လွှဲထားသည်", "test");
+  return res.json({ ok: true, simulated: true, needsAdmin });
+}));
+
 // =====================================
 // CHATS API
 // =====================================
