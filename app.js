@@ -763,8 +763,10 @@ function hasUnapprovedAIUrl(reply, settings, platform) {
 }
 
 async function getMessengerAIReply(senderId, messageText, platform = "messenger") {
-  const normalizedGreeting = String(messageText || "").trim().toLowerCase().replace(/[.!?၊။\s]+/g, " ");
-  if (["hi", "hello", "hey", "မင်္ဂလာပါ", "ဟယ်လို", "mingalarpar"].includes(normalizedGreeting)) {
+  const normalizedGreeting = String(messageText || "").normalize("NFKC").trim().toLowerCase().replace(/[.!?၊။\\s\\u1039\\u103A]+/g, "");
+  const greetingVariants = ["hi", "hello", "hey", "မင်္ဂလာပါ", "မင်ဂလာပါ", "ဟယ်လို", "mingalarpar"]
+    .map(value => value.normalize("NFKC").replace(/[\\s\\u1039\\u103A]+/g, ""));
+  if (greetingVariants.includes(normalizedGreeting)) {
     return "မင်္ဂလာပါ။ MRM Online Marketing မှ ကြိုဆိုပါတယ်။ ဘာအကြောင်း သိချင်ပါသလဲ။";
   }
 
