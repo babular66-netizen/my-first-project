@@ -255,10 +255,10 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
   <div class="settingrow" style="margin-top:10px"><div><b>Admin Accounts</b><small>Main Admin က Admin / Staff account များ စီမံရန်</small></div><button class="action" onclick="openAdminUsers()">ဖွင့်ရန်</button></div>
   <div class="settingrow" style="margin-top:10px"><div><b>Admin Devices / Sessions</b><small>ဝင်ထားသော Device များ စစ်ဆေး/ပိတ်ရန်</small></div><button class="action" onclick="openAdminSessions()">ကြည့်ရန်</button></div>
   <div class="settingrow" style="margin-top:10px"><div><b>AI Media Library</b><small>AI က Customer ထံ ပို့နိုင်မည့် ပုံ/ဗီဒီယို/ဖိုင်များ</small></div><button class="action" onclick="openMediaLibrary()">ဖွင့်ရန်</button></div>
-  <div class="settingrow" style="margin-top:10px"><div><b>Registration Guide ပုံ ၂ ပုံ</b><small>ပထမပုံနှင့် ဒုတိယပုံကို သီးခြားရွေးပြီး သိမ်းရန်</small></div><button class="action" onclick="document.getElementById('onboardingGuide1Input').click()">ပုံ ၁ ရွေးရန်</button></div>
-  <div class="settingrow"><div><b>Guide 2</b><small id="onboardingGuideStatus">ပုံ ၂ မတင်ရသေးပါ</small></div><button class="action" onclick="document.getElementById('onboardingGuide2Input').click()">ပုံ ၂ ရွေးရန်</button></div>
-  <input id="onboardingGuide1Input" type="file" accept="image/webp" hidden onchange="uploadOnboardingGuide(1,this)">
-  <input id="onboardingGuide2Input" type="file" accept="image/webp" hidden onchange="uploadOnboardingGuide(2,this)">
+  <div class="settingrow" style="margin-top:10px"><div><b>Registration Guide ပုံ ၁</b><small id="onboardingGuide1Status">ပုံ ၁ မတင်ရသေးပါ</small></div><button class="action" onclick="document.getElementById('onboardingGuide1Input').click()">ပုံ ၁ ရွေးရန်</button></div>
+  <div class="settingrow"><div><b>Registration Guide ပုံ ၂</b><small id="onboardingGuide2Status">ပုံ ၂ မတင်ရသေးပါ</small></div><button class="action" onclick="document.getElementById('onboardingGuide2Input').click()">ပုံ ၂ ရွေးရန်</button></div>
+  <input id="onboardingGuide1Input" type="file" accept="image/*" hidden onchange="uploadOnboardingGuide(1,this)">
+  <input id="onboardingGuide2Input" type="file" accept="image/*" hidden onchange="uploadOnboardingGuide(2,this)">
   <div class="settingrow" style="margin-top:10px"><div><b>Admin Activity Log</b><small>ဘယ်သူက ဘာလုပ်ခဲ့သလဲ စစ်ရန်</small></div><button class="action" onclick="openAuditLogs()">ကြည့်ရန်</button></div>
   <div class="settingrow" style="margin-top:10px" id="webhookQueueRow"><div><b>Webhook Delivery Queue</b><small>Messenger / Telegram စာဝင်မှု အမှားများစစ်ရန်</small></div><button class="action" onclick="openWebhookQueue()">ကြည့်ရန်</button></div>
   <div class="settingrow" style="margin-top:10px"><div><b>Lock App</b><small>Account မှ ထွက်ပြီး Lock ပြန်လုပ်ရန်</small></div><button class="action" onclick="lockAppAgain()">Lock</button></div>
@@ -284,7 +284,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
  <div><label>MRM Knowledge Base</label><textarea id="knowledgeBaseText" placeholder="အတည်ပြုထားသော MRM အချက်အလက်၊ M-Level အကြံပြုစည်းမျဉ်း၊ registration အဆင့်ဆင့်... "></textarea></div>
  <div><label>Registration Link (HTTPS)</label><input class="field" id="registrationUrlInput" placeholder="https://..."></div>
  <div><label>Manager Link (HTTPS)</label><input class="field" id="managerUrlInput" placeholder="https://..."></div>
- <div class="status">Guide Images များကို Inbox ထဲရှိ Media ကို long-press လုပ်ပြီး AI Media Library ထဲ သိမ်းပါ။</div>
+ <div class="status">Registration Guide ပုံ ၂ ပုံကို အပေါ်က ခလုတ်များမှ Gallery ထဲကနေ တိုက်ရိုက်ရွေးပြီး သိမ်းနိုင်ပါသည်။</div>
  <button class="action" onclick="openAIEvents()">AI Logs / Errors ကြည့်ရန်</button>
  </div>
  <div class="settingrow"><div><b>အသံ / တုန်ခါမှု</b><small>စာအသစ်ဝင်လျှင် အသိပေးရန်</small></div><input type="checkbox" id="notifSoundToggle" checked></div>
@@ -672,20 +672,38 @@ function chooseSaveMedia(){
  el("mediaAssetTitle").value=message.mediaName||message.text||"";el("mediaAssetDescription").value="";el("saveMediaModal").classList.add("open");
 }
 function closeSaveMedia(){el("saveMediaModal").classList.remove("open");mediaSaveMessageId=null}
-async function uploadOnboardingGuide(number,input){
- const file=input.files&&input.files[0]; if(!file)return;
- if(file.type!=="image/webp"||file.size>50000){alert("WebP ပုံဖိုင် 50 KB အောက်ကိုသာ ရွေးပါ။");input.value="";return;}
- const title=number===1?"MRM Registration Guide 1":"MRM Registration Guide 2";
+async function compressOnboardingImage(file){
+ const objectUrl=URL.createObjectURL(file);
  try{
-  const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("ပုံဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(file);});
+  const img=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error("ပုံဖိုင်ဖတ်မရပါ။"));image.src=objectUrl;});
+  const canvas=document.createElement("canvas");let scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+  for(let pass=0;pass<3;pass++){
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   for(const quality of [0.92,0.86,0.80,0.74,0.68,0.62,0.56]){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
+    if(blob&&blob.size<=300000)return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("ပုံဖိုင်ဖတ်မရပါ။"));reader.readAsDataURL(blob);});
+   }
+   scale*=0.72;
+  }
+  throw new Error("ပုံကို 300 KB အောက်အထိ ချုံ့မရပါ။ ပိုသေးသောပုံကို ရွေးပါ။");
+ }finally{URL.revokeObjectURL(objectUrl);}
+}
+async function uploadOnboardingGuide(number,input){
+ const file=input.files&&input.files[0];if(!file)return;
+ if(!file.type.startsWith("image/")){alert("ဓာတ်ပုံဖိုင်ကိုသာ ရွေးပါ။");input.value="";return;}
+ const title="MRM Registration Guide "+number,status=el("onboardingGuide"+number+"Status");
+ try{
+  if(status)status.textContent="ပုံချုံ့ပြီး သိမ်းဆည်းနေသည်...";
+  const dataUrl=await compressOnboardingImage(file);
   const response=await fetch(apiUrl("/api/onboarding-assets/upload"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({title,fileBase64:dataUrl})});
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||"ပုံသိမ်းမရပါ။");
-  const status=el("onboardingGuideStatus");if(status)status.textContent="ပုံ "+number+" သိမ်းပြီးပါပြီ";
+  const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"ပုံသိမ်းမရပါ။");
+  if(status)status.textContent="ပုံ "+number+" သိမ်းပြီးပါပြီ";
   alert("Registration Guide ပုံ "+number+" ကို Messenger နှင့် Telegram အတွက် သိမ်းပြီးပါပြီ။");
- }catch(err){alert(err.message||"ပုံသိမ်းမအောင်မြင်ပါ။");}
+ }catch(err){if(status)status.textContent="တင်မအောင်မြင်ပါ";alert(err.message||"ပုံသိမ်းမအောင်မြင်ပါ။");}
  finally{input.value="";}
 }
+
 async function saveMediaToLibrary(){
  const title=el("mediaAssetTitle").value.trim(),description=el("mediaAssetDescription").value.trim();if(!mediaSaveMessageId||!title){alert("Media အမည် ထည့်ပါ။");return}
  try{const r=await fetch(apiUrl("/api/media-library"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({messageId:mediaSaveMessageId,title,description})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Media သိမ်းမရပါ။");closeSaveMedia();alert("AI Media Library ထဲ သိမ်းပြီးပါပြီ။")}catch(e){alert(e.message)}
