@@ -547,14 +547,16 @@ function isSafeMetaMediaUrl(raw){
  try{const u=new URL(String(raw||""));const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="fbcdn.net"||h.endsWith(".fbcdn.net")||h==="fbsbx.com"||h.endsWith(".fbsbx.com"))}catch{return false}
 }
 function mediaMarkup(m){
- const url=String(m.mediaUrl||"");const name=escapeHtml(m.mediaName||"Media file");
+ const url=String(m.mediaUrl||"");const rawName=String(m.mediaName||"Media file");const name=escapeHtml(rawName);
+ const mime=String(m.mediaMime||"").toLowerCase(),file=rawName.toLowerCase();
+ const mediaType=m.mediaType||(mime.startsWith("image/")||/\\.(jpg|jpeg|png|webp|gif|bmp|heic)$/.test(file)?"image":mime.startsWith("video/")||/\\.(mp4|mov|m4v|webm)$/.test(file)?"video":mime.startsWith("audio/")||/\\.(mp3|m4a|wav|ogg|opus)$/.test(file)?"audio":"");
  if(!url)return `<div class="media-link">${name} · Media ပူးတွဲထားသည်</div>`;
  if(!url.startsWith("/api/media/")&&!isSafeMetaMediaUrl(url))return `<div class="media-link">${name} · လုံခြုံရေးအတွက် Preview ပိတ်ထားသည်</div>`;
- if(url.startsWith("/api/media/")){if(m.mediaType==="image")return `<button class="media-link" data-inline-media-id="${Number(m.id)}" data-media-name="${name}">ဓာတ်ပုံ · တင်နေသည်...</button>`;return `<button class="media-link" onclick="${["video","animation","audio","voice"].includes(m.mediaType)?`openMediaViewer(${Number(m.id)})`:`openMedia(${Number(m.id)},'${name}')`}">▶ ${name} · ဖွင့်ရန်</button>`;}
+ if(url.startsWith("/api/media/")){if(mediaType==="image")return `<button class="media-link" data-inline-media-id="${Number(m.id)}" data-media-name="${name}">ဓာတ်ပုံ · တင်နေသည်...</button>`;return `<button class="media-link" onclick="${["video","animation","audio","voice"].includes(mediaType)?`openMediaViewer(${Number(m.id)})`:`openMedia(${Number(m.id)},'${name}')`}">▶ ${name} · ဖွင့်ရန်</button>`;}
  const safe=escapeHtml(url);
- if(m.mediaType==="image")return `<img class="media-preview" loading="lazy" src="${safe}" alt="${name}" onclick="openMediaViewer(${Number(m.id)})" style="cursor:zoom-in">`;
- if(m.mediaType==="video"||m.mediaType==="animation")return `<video class="media-preview" controls preload="metadata" src="${safe}"></video>`;
- if(m.mediaType==="audio"||m.mediaType==="voice")return `<audio controls preload="none" style="max-width:220px" src="${safe}"></audio>`;
+ if(mediaType==="image")return `<img class="media-preview" loading="lazy" src="${safe}" alt="${name}" onclick="openMediaViewer(${Number(m.id)})" style="cursor:zoom-in">`;
+ if(mediaType==="video"||mediaType==="animation")return `<video class="media-preview" controls preload="metadata" src="${safe}"></video>`;
+ if(mediaType==="audio"||mediaType==="voice")return `<audio controls preload="none" style="max-width:220px" src="${safe}"></audio>`;
  return `<a class="media-link" href="${safe}" target="_blank" rel="noopener">⬇ ${name}</a>`;
 }
 const inlineMediaPreviewUrls=new Map(),inlineMediaPreviewLoading=new Set();
@@ -617,7 +619,7 @@ function renderMessages(){
    ontouchstart="this.dataset.pressTimer=setTimeout(()=>openMessageMenu(${Number(m.id)}),700)"
    ontouchend="clearTimeout(this.dataset.pressTimer)" ontouchmove="clearTimeout(this.dataset.pressTimer)"
    oncontextmenu="event.preventDefault();openMessageMenu(${Number(m.id)})">
-   ${m.mediaType ? mediaMarkup(m) : ""}${escapeHtml(m.text||"")}${m.actorName?`<small class="actor-label">${escapeHtml(m.actorName)}</small>`:""}${m.direction==="outgoing"&&m.deliveryStatus?`<small class="actor-label">${m.deliveryStatus==="read"?"ဖတ်ပြီး":m.deliveryStatus==="delivered"?"ရောက်ရှိပြီး":"ပို့ပြီး"}</small>`:""}</div>`).join("");
+   ${(m.mediaType || m.mediaUrl || m.mediaMime || m.mediaName) ? mediaMarkup(m) : ""}${escapeHtml(m.text||"")}${m.actorName?`<small class="actor-label">${escapeHtml(m.actorName)}</small>`:""}${m.direction==="outgoing"&&m.deliveryStatus?`<small class="actor-label">${m.deliveryStatus==="read"?"ဖတ်ပြီး":m.deliveryStatus==="delivered"?"ရောက်ရှိပြီး":"ပို့ပြီး"}</small>`:""}</div>`).join("");
  hydrateInlineMediaPreviews();
  if(wasBottom)box.scrollTop=box.scrollHeight;markRead(c);
 }
