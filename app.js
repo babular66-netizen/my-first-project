@@ -336,7 +336,7 @@ async function initDb() {
   // Repair older Staging simulator uploads created before media metadata was attached.
   // This is strictly limited to the synthetic test conversation on the Staging Render service.
   if (process.env.RENDER_SERVICE_ID === "srv-dcglcggu01pc73e6s00g") {
-    await pool.query(`
+    const mediaRepair = await pool.query(`
       UPDATE messages m
       SET media_type = CASE
             WHEN LOWER(COALESCE(b.mime_type, m.media_mime, '')) LIKE 'image/%' THEN 'image'
@@ -351,8 +351,20 @@ async function initDb() {
       FROM message_media_blobs b
       WHERE b.message_id = m.id
         AND m.conversation_id = 'test:staging-demo-customer'
-
     `);
+    const mediaDiag = await pool.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE COALESCE(m.media_type, '') <> '' OR COALESCE(m.media_url, '') <> '' OR COALESCE(m.media_file_id, '') <> '' OR COALESCE(m.media_mime, '') <> '')::int AS media_messages,
+        COUNT(b.message_id)::int AS blob_rows,
+        COUNT(*) FILTER (WHERE (COALESCE(m.media_type, '') <> '' OR COALESCE(m.media_url, '') <> '' OR COALESCE(m.media_file_id, '') <> '' OR COALESCE(m.media_mime, '') <> '') AND b.message_id IS NULL)::int AS missing_blob_rows,
+        COUNT(*) FILTER (WHERE b.message_id IS NOT NULL AND octet_length(b.file_data) > 0)::int AS blobs_with_data,
+        COUNT(*) FILTER (WHERE COALESCE(m.media_url, '') LIKE 'https://%')::int AS external_media_urls,
+        COUNT(*) FILTER (WHERE COALESCE(m.media_file_id, '') <> '')::int AS platform_file_ids
+      FROM messages m
+      LEFT JOIN message_media_blobs b ON b.message_id = m.id
+      WHERE m.conversation_id = 'test:staging-demo-customer'
+    `);
+    console.log('STAGING_MEDIA_DIAGNOSTICS:', JSON.stringify({ repairedRows: mediaRepair.rowCount, ...(mediaDiag.rows[0] || {}) }));
   }
   await pool.query(`
     CREATE TABLE IF NOT EXISTS audit_logs (
