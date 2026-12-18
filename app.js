@@ -948,6 +948,8 @@ ${businessInfo}
         ],
         temperature: 0.55,
         max_tokens: 1200,
+        // Ask the router for a customer-facing answer, not a reasoning-only response.
+        reasoning: { effort: "none" },
       }),
     });
 
