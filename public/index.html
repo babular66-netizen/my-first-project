@@ -696,9 +696,9 @@ async function uploadOnboardingGuide(number,input){
  try{
   if(status)status.textContent="ပုံချုံ့ပြီး သိမ်းဆည်းနေသည်...";
   const dataUrl=await compressOnboardingImage(file);
-  const preview=el("onboardingGuide"+number+"Preview");if(preview){preview.src=dataUrl;preview.style.display="block";}
   const response=await fetch(apiUrl("/api/onboarding-assets/upload"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({title,fileBase64:dataUrl})});
   const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"ပုံသိမ်းမရပါ။");
+  const preview=el("onboardingGuide"+number+"Preview");if(preview){preview.src=dataUrl;preview.style.display="block";}
   if(status)status.textContent="ပုံ "+number+" သိမ်းပြီးပါပြီ";
   alert("Registration Guide ပုံ "+number+" ကို Messenger နှင့် Telegram အတွက် သိမ်းပြီးပါပြီ။");
  }catch(err){if(status)status.textContent="တင်မအောင်မြင်ပါ";alert(err.message||"ပုံသိမ်းမအောင်မြင်ပါ။");}
