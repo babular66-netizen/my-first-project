@@ -797,7 +797,7 @@ async function sendSelectedMedia(){
  if(!file){return;}
  if(!c){alert("ပုံပို့မည့် Customer ကို အရင်ရွေးပါ။");input.value="";return;}
  if(file.size>50*1024*1024){alert("ဖိုင်အရွယ်အစား 50 MB ထက် မကျော်ရပါ။");input.value="";return;}
- const isStagingTest=c.platform==="test"&&String(c.userId)==="staging-demo-customer";
+ const isStagingTest=(String(c.platform||"").toLowerCase()==="test"||String(c.id||"").startsWith("test:"))&&(String(c.userId||"")==="staging-demo-customer"||String(c.id||"")==="test:staging-demo-customer");
  const button=el("attachBtn");button.disabled=true;button.textContent="…";
  try{
   const caption=el("replyInput").value.trim();
