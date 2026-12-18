@@ -3063,6 +3063,58 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error. Please retry." });
 });
 
+// Staging-only, read-only webhook diagnostics. Never logs access tokens or customer data.
+async function runStagingWebhookDiagnostics() {
+  if (process.env.MRM_STAGING_NO_DB !== "true" || process.env.MRM_RUN_WEBHOOK_DIAGNOSTICS !== "true") return;
+  console.log("STAGING_WEBHOOK_DIAGNOSTICS_BEGIN");
+  if (TELEGRAM_BOT_TOKEN) {
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo`, { signal: AbortSignal.timeout(12000) });
+      const data = await response.json().catch(() => ({}));
+      const result = data.result || {};
+      let webhookTarget = "";
+      try {
+        const u = new URL(String(result.url || ""));
+        webhookTarget = u.origin + u.pathname;
+      } catch {}
+      console.log("STAGING_TELEGRAM_WEBHOOK_DIAGNOSTICS:", JSON.stringify({
+        httpOk: response.ok, apiOk: data.ok === true, webhookTarget,
+        pendingUpdateCount: Number(result.pending_update_count || 0),
+        hasLastError: Boolean(result.last_error_message),
+        lastErrorDate: result.last_error_date || null,
+        ipAddressPresent: Boolean(result.ip_address),
+        allowedUpdates: Array.isArray(result.allowed_updates) ? result.allowed_updates : [],
+        maxConnections: result.max_connections || null
+      }));
+    } catch (err) {
+      console.log("STAGING_TELEGRAM_WEBHOOK_DIAGNOSTICS:", JSON.stringify({ requestFailed: true, errorType: err.name || "Error" }));
+    }
+  } else {
+    console.log("STAGING_TELEGRAM_WEBHOOK_DIAGNOSTICS:", JSON.stringify({ tokenConfigured: false }));
+  }
+  if (PAGE_ACCESS_TOKEN) {
+    try {
+      const url = new URL(`https://graph.facebook.com/${GRAPH_API_VERSION}/1448412768357778/subscribed_apps`);
+      url.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
+      const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      const data = await response.json().catch(() => ({}));
+      console.log("STAGING_MESSENGER_WEBHOOK_DIAGNOSTICS:", JSON.stringify({
+        httpOk: response.ok, apiOk: !data.error,
+        appSubscriptions: Array.isArray(data.data) ? data.data.map(item => ({
+          appId: String(item.id || ""), subscribedFields: Array.isArray(item.subscribed_fields) ? item.subscribed_fields : []
+        })) : [],
+        errorCode: data.error?.code || null,
+        errorType: data.error?.type || null
+      }));
+    } catch (err) {
+      console.log("STAGING_MESSENGER_WEBHOOK_DIAGNOSTICS:", JSON.stringify({ requestFailed: true, errorType: err.name || "Error" }));
+    }
+  } else {
+    console.log("STAGING_MESSENGER_WEBHOOK_DIAGNOSTICS:", JSON.stringify({ pageTokenConfigured: false }));
+  }
+  console.log("STAGING_WEBHOOK_DIAGNOSTICS_END");
+}
+
 // Start Server
 const PORT = process.env.PORT || 10000;
 
