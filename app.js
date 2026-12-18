@@ -1314,7 +1314,9 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
       if (isRegistrationCompletedIntent(messageText)) {
         const managerText = `စာရင်းသွင်းပြီးပြီဆိုတော့ Manager ထံ ဆက်သွယ်နိုင်ပါပြီ။\n${ONBOARDING_MANAGER_URL}`;
         try {
-          if (platform === "messenger") {
+          if (platform === "test") {
+            await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "MRM AI" }, deliveryStatus: "simulated" });
+          } else if (platform === "messenger") {
             const sent = await sendMessengerText(pid, managerText);
             await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" });
           } else {
@@ -1374,7 +1376,8 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
   if (!ready) return false;
   const claimed = await pool.query(`INSERT INTO onboarding_package_deliveries (conversation_id, platform, user_id, status) VALUES ($1,$2,$3,'started') ON CONFLICT (conversation_id) DO NOTHING RETURNING conversation_id`, [conversationId, platform, pid]);
   if (!claimed.rowCount) return true;
-  const assets = await pool.query(`SELECT * FROM media_library WHERE platform = $1 AND is_active = TRUE AND title IN ('MRM Registration Guide 1','MRM Registration Guide 2') ORDER BY title`, [platform]);
+  const assetPlatform = platform === "test" ? "messenger" : platform;
+  const assets = await pool.query(`SELECT * FROM media_library WHERE platform = $1 AND is_active = TRUE AND title IN ('MRM Registration Guide 1','MRM Registration Guide 2') ORDER BY title`, [assetPlatform]);
   const guide1 = assets.rows.find(a => a.title === "MRM Registration Guide 1" && a.media_type === "image" && (a.file_data || a.media_file_id || a.media_url));
   const guide2 = assets.rows.find(a => a.title === "MRM Registration Guide 2" && a.media_type === "image" && (a.file_data || a.media_file_id || a.media_url));
   if (!guide1 || !guide2) {
@@ -1389,13 +1392,15 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
   try {
     await updateItem("registration_link", "started");
     const registrationText = `MRM အကောင့်ဖွင့်ရန် ဒီလင့်ခ်ကို အသုံးပြုပါ။\n${ONBOARDING_REGISTRATION_URL}`;
-    if (platform === "messenger") { const sent = await sendMessengerText(pid, registrationText); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: registrationText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" }); }
+    if (platform === "test") { await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: registrationText, actor: { name: "MRM AI" }, deliveryStatus: "simulated" }); }
+    else if (platform === "messenger") { const sent = await sendMessengerText(pid, registrationText); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: registrationText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" }); }
     else { const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: registrationText }), signal: AbortSignal.timeout(30000) }); const data = await resp.json().catch(() => ({})); if (!resp.ok || !data.ok) throw new Error("Registration link send failed: " + JSON.stringify(data)); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: registrationText, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" }); }
     await updateItem("registration_link", "sent");
     for (const [index, asset] of [guide1, guide2].entries()) {
       const key = index === 0 ? "guide1" : "guide2";
       await updateItem(key, "started");
-      if (platform === "messenger") { const sent = await sendMessengerMediaAsset(pid, asset); const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: sent.fileId }, platformMessageId: sent.messageId, deliveryStatus: "sent" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
+      if (platform === "test") { const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "MRM AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: "" }, deliveryStatus: "simulated" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
+      else if (platform === "messenger") { const sent = await sendMessengerMediaAsset(pid, asset); const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: sent.fileId }, platformMessageId: sent.messageId, deliveryStatus: "sent" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
       else { const sent = await sendTelegramMediaAsset(pid, asset); const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: sent.fileId }, platformMessageId: sent.messageId, deliveryStatus: "sent" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
       await updateItem(key, "sent");
     }
@@ -2621,6 +2626,9 @@ app.post("/api/staging/test-message", checkPin, asyncRoute(async (req, res) => {
   }
   if (conversation.rows[0].admin_handoff) {
     return res.json({ ok: true, simulated: true, aiSkipped: "admin_handoff" });
+  }
+  if (await trySendOnboardingPackage("test", userId, text, "Staging Test Customer")) {
+    return res.json({ ok: true, simulated: true, onboardingHandled: true });
   }
   if (!process.env.OPENROUTER_API_KEY) {
     console.error("STAGING_AI_TEST_BLOCKED: OPENROUTER_API_KEY is not configured");
