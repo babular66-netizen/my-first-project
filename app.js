@@ -779,11 +779,6 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
     return "MRM မှာ စနစ်က သတ်မှတ်ပေးတဲ့ ကြော်ငြာဗီဒီယိုကို Like လုပ်ပေးရတာပါ။ ဗီဒီယိုကို အဆုံးထိကြည့်ဖို့၊ Screenshot ပို့ဖို့ မလိုပါဘူး။ အရင်ဆုံး ၂ ရက် အခမဲ့ လေ့ကျင့်ပြီး လုပ်ပုံလုပ်နည်းကို စမ်းကြည့်နိုင်ပါတယ်။";
   }
 
-  const asksHowWork = /(ဘယ်လိုအလုပ်လုပ်|ဘယ်လိုလုပ်ရတာ|ဘာလုပ်ရတာ|လုပ်ငန်းကဘာ|အလုပ်ကဘာ)/i.test(normalizedQuestion);
-  if (asksHowWork) {
-    return "MRM မှာ စနစ်က သတ်မှတ်ပေးတဲ့ ကြော်ငြာဗီဒီယိုတွေကို Like လုပ်ပေးရတာပါ။ ဗီဒီယိုကို အဆုံးထိကြည့်စရာ၊ Screenshot ပို့စရာ မလိုပါဘူး။ အရင်ဆုံး ၂ ရက် အခမဲ့ လေ့ကျင့်နိုင်ပါတယ်။";
-  }
-
   const asksStartingLevel = /(ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်အဆင့်ကိုရွေး|ဘယ်အဆင့်ကစသင့်|ဘယ်ကနေစလုပ်|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ)/i.test(normalizedQuestion);
   if (asksStartingLevel) {
     return "အခုမှ စတင်မယ်ဆိုရင် အရင်ဆုံး ၂ ရက် အခမဲ့ လေ့ကျင့်ကာလကို စမ်းသုံးကြည့်ပါ။ လေ့ကျင့်ကာလပြီးမှ ကိုယ်တတ်နိုင်တဲ့ ပမာဏနဲ့ ကိုက်ညီတဲ့ M1၊ M2၊ M3 သို့မဟုတ် M4 အဆင့်ကို ရွေးချယ်နိုင်ပါတယ်။ M1 အဆင့်ရဲ့ အပ်ငွေက ၂၇,၀၀၀ ကျပ် ဖြစ်ပါတယ်။ ဘယ်အဆင့်ကိုမှ မဖြစ်မနေ ရွေးချယ်ရတာ မဟုတ်ပါဘူး။";
@@ -1268,8 +1263,12 @@ async function sendTelegramMediaAsset(chatId, asset) {
 const ONBOARDING_REGISTRATION_URL = "https://m.mrm87.com/#/register/?d=3302953";
 const ONBOARDING_MANAGER_URL = "https://t.me/Diana19930606";
 function isClearRegistrationIntent(messageText = "") {
-  const t = String(messageText || "").toLowerCase().replace(/[၊။!?.,]/g, " ").replace(/\s+/g, " ").trim();
-  return /(စာရင်းသွင်းမယ်|စာရင်းသွင်းချင်|စာရင်းသွင်းတော့မယ်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်ကနေစလုပ်|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ|register now|ready to register|want to register|create an account|sign up now|i want to sign up)/i.test(t);
+  const t = String(messageText || "").normalize("NFKC").toLowerCase().replace(/[၊။!?.,]/g, " ").replace(/\s+/g, " ").trim();
+  return /(စာရင်းသွင်းမယ်|စာရင်းသွင်းချင်|စာရင်းသွင်းတော့မယ်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်ကနေစလုပ်|ဘယ်လိုစရမလဲ|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်ရမလဲ|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စတင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ|register now|ready to register|want to register|create an account|sign up now|i want to sign up)/i.test(t);
+}
+function isRegistrationCompletedIntent(messageText = "") {
+  const t = String(messageText || "").normalize("NFKC").toLowerCase().replace(/[၊။!?.,]/g, " ").replace(/\s+/g, " ").trim();
+  return /(စာရင်းသွင်းပြီးပြီ|စာရင်းသွင်းပြီးပါပြီ|အကောင့်ဖွင့်ပြီးပြီ|အကောင့်ဖွင့်ပြီးပါပြီ|အကောင့်ဖွင့်ပြီးပြီ|အကောင့်ရပြီ|register လုပ်ပြီးပြီ|registered successfully|i have registered|i registered|account created)/i.test(t);
 }
 async function trySendOnboardingPackage(platform, userId, messageText, userName = "") {
   const pid = String(userId);
@@ -1309,9 +1308,45 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
       }
       return true;
     }
-    if (existing.rows[0].status === "completed" && !/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) return false;
-    if (/(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""))) {
-      await setAdminHandoff(pid, true, "Onboarding Package ပို့ပြီးနောက် Manager ဆက်သွယ်ရန် ထပ်မံတောင်းဆိုမှု", platform);
+    const existingStatus = existing.rows[0].status;
+    const asksManager = /(manager|admin|လူကြီး|တာဝန်ရှိသူ|မန်နေဂျာ|ဒိုင်ယာနာ|diana|t\.me\/diana)/i.test(String(messageText || ""));
+    if (existingStatus === "awaiting_registration") {
+      if (isRegistrationCompletedIntent(messageText)) {
+        const managerText = `စာရင်းသွင်းပြီးပြီဆိုတော့ Manager ထံ ဆက်သွယ်နိုင်ပါပြီ။\n${ONBOARDING_MANAGER_URL}`;
+        try {
+          if (platform === "messenger") {
+            const sent = await sendMessengerText(pid, managerText);
+            await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" });
+          } else {
+            const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: managerText }), signal: AbortSignal.timeout(30000) });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) throw new Error("Manager link send failed: " + JSON.stringify(data));
+            await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" });
+          }
+          await pool.query(`UPDATE onboarding_package_deliveries SET status='completed', completed_at=NOW(), updated_at=NOW(), item_state=item_state || '{"manager_link":"sent"}'::jsonb WHERE conversation_id=$1`, [conversationId]);
+        } catch (err) {
+          await pool.query(`UPDATE onboarding_package_deliveries SET status='needs_admin', last_error=$2, updated_at=NOW() WHERE conversation_id=$1`, [conversationId, String(err.message || err).slice(0, 1000)]);
+          await setAdminHandoff(pid, true, "Manager link ပို့ဆောင်မှု မအောင်မြင်ပါ။ Admin စစ်ဆေးရန်", platform);
+        }
+        return true;
+      }
+      if (asksManager) {
+        const reminder = "အရင်ဆုံး အကောင့်ဖွင့်ခြင်းကို ပြီးအောင်လုပ်ပေးပါနော်။ စာရင်းသွင်းပြီးပါက ဒီမှာ ပြောပေးပါ။ ပြီးမှ Manager ဆက်သွယ်ရန် လင့်ခ်ကို ပို့ပေးပါမယ်။";
+        if (platform === "messenger") {
+          const sent = await sendMessengerText(pid, reminder);
+          await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: reminder, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" });
+        } else {
+          const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: reminder }), signal: AbortSignal.timeout(30000) });
+          const data = await resp.json().catch(() => ({}));
+          if (resp.ok && data.ok) await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: reminder, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" });
+        }
+        return true;
+      }
+      return false;
+    }
+    if (existingStatus === "completed" && !asksManager) return false;
+    if (asksManager) {
+      await setAdminHandoff(pid, true, "Onboarding Package ပြီးနောက် Manager ဆက်သွယ်ရန် ထပ်မံတောင်းဆိုမှု", platform);
       const holding = neutralHoldingReply(messageText);
       if (platform === "messenger") {
         const sent = await sendMessengerText(pid, holding);
@@ -1353,13 +1388,8 @@ async function trySendOnboardingPackage(platform, userId, messageText, userName 
       else { const sent = await sendTelegramMediaAsset(pid, asset); const mid = await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: asset.title, actor: { name: "AI" }, media: { type: "image", name: asset.media_name, mime: asset.media_mime, size: Number(asset.media_size || 0), fileId: sent.fileId }, platformMessageId: sent.messageId, deliveryStatus: "sent" }); if (asset.file_data && mid) await pool.query(`INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data) VALUES ($1,$2,$3,$4,$5)`, [mid, asset.media_name || "guide.webp", asset.media_mime || "image/webp", Number(asset.media_size || 0), asset.file_data]); }
       await updateItem(key, "sent");
     }
-    await updateItem("manager_link", "started");
-    const managerText = `လိုအပ်ပါက Manager ထံ ဆက်သွယ်နိုင်ပါသည်။\n${ONBOARDING_MANAGER_URL}`;
-    if (platform === "messenger") { const sent = await sendMessengerText(pid, managerText); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: sent?.message_id || "", deliveryStatus: "sent" }); }
-    else { const resp = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: pid, text: managerText }), signal: AbortSignal.timeout(30000) }); const data = await resp.json().catch(() => ({})); if (!resp.ok || !data.ok) throw new Error("Manager link send failed: " + JSON.stringify(data)); await saveMessage({ platform, userId: pid, userName, direction: "outgoing", text: managerText, actor: { name: "AI" }, platformMessageId: data.result?.message_id || "", deliveryStatus: "sent" }); }
-    await updateItem("manager_link", "sent");
-    await pool.query(`UPDATE onboarding_package_deliveries SET status='completed', completed_at=NOW(), updated_at=NOW() WHERE conversation_id=$1`, [conversationId]);
-    console.log(`MRM onboarding package completed for ${conversationId}`);
+    await pool.query(`UPDATE onboarding_package_deliveries SET status='awaiting_registration', updated_at=NOW(), item_state=item_state || '{"manager_link":"waiting_for_registration"}'::jsonb WHERE conversation_id=$1`, [conversationId]);
+    console.log(`MRM registration instructions sent; waiting for customer registration confirmation: ${conversationId}`);
   } catch (err) {
     await pool.query(`UPDATE onboarding_package_deliveries SET status='needs_admin', last_error=$2, updated_at=NOW() WHERE conversation_id=$1`, [conversationId, String(err.message || err).slice(0, 1000)]);
     await setAdminHandoff(pid, true, "Onboarding Package ပို့ဆောင်မှု မပြည့်စုံပါ။ ထပ်မပို့ဘဲ Admin စစ်ဆေးရန်", platform);
