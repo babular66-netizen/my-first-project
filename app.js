@@ -929,49 +929,66 @@ VERIFIED BUSINESS INFORMATION:
 ${businessInfo}
 `;
 
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-        "Content-Type": "application/json",
-        "X-Title": "MRM INBOX",
-      },
-      signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({
-        model: "openrouter/free",
-        messages: [
-          { role: "system", content: systemPrompt },
-          ...history.map((item) => ({
-            role: item.direction === "incoming" ? "user" : "assistant",
-            content: item.text,
-          })),
-        ],
-        temperature: 0.55,
-        max_tokens: 1200,
-        // Ask the router for a customer-facing answer, not a reasoning-only response.
-        reasoning: { effort: "none" },
-      }),
-    });
+    const requestMessages = [
+      { role: "system", content: systemPrompt },
+      ...history.map((item) => ({
+        role: item.direction === "incoming" ? "user" : "assistant",
+        content: item.text,
+      })),
+    ];
 
-    const data = await response.json().catch(() => ({}));
-    const choice = data.choices?.[0];
-    const message = choice?.message;
-    const reply = extractAssistantText(message);
-    const finishReason = String(choice?.finish_reason || "").toLowerCase();
+    // The free router can select a reasoning model that returns no visible answer.
+    // Retry once with a larger output budget; never expose internal reasoning.
+    let response;
+    let data = {};
+    let choice;
+    let message;
+    let reply = "";
+    let finishReason = "";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+          "X-Title": "MRM INBOX",
+        },
+        signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({
+          model: "openrouter/free",
+          messages: requestMessages,
+          temperature: 0.45,
+          max_tokens: attempt === 0 ? 1600 : 3000,
+          reasoning: { effort: "none" },
+        }),
+      });
+      data = await response.json().catch(() => ({}));
+      choice = data.choices?.[0];
+      message = choice?.message;
+      reply = extractAssistantText(message);
+      finishReason = String(choice?.finish_reason || "").toLowerCase();
 
-    console.log("MRM AI response:", {
-      status: response.status,
-      hasChoice: Boolean(choice),
-      finishReason,
-      contentLength: reply.length,
-      hasReasoning: Boolean(message?.reasoning),
-      hasError: Boolean(data?.error),
-    });
+      console.log("MRM AI response:", {
+        attempt: attempt + 1,
+        status: response.status,
+        model: String(data?.model || "").slice(0, 100),
+        hasChoice: Boolean(choice),
+        finishReason,
+        contentLength: reply.length,
+        hasReasoning: Boolean(message?.reasoning),
+        completionTokens: Number(data?.usage?.completion_tokens || 0),
+        reasoningTokens: Number(data?.usage?.completion_tokens_details?.reasoning_tokens || 0),
+        hasError: Boolean(data?.error),
+      });
 
-    if (!response.ok) {
-      console.error("OpenRouter error:", data?.error || data);
-      return null;
+      if (!response.ok) {
+        console.error("OpenRouter error:", data?.error || data);
+        return null;
+      }
+      if (reply && finishReason !== "length") break;
+      if (attempt === 0) console.warn("MRM AI returned no complete customer-facing text; retrying once.");
     }
+
 
     // Never use reasoning as a customer-facing answer.
     if (!reply || finishReason === "length") {
