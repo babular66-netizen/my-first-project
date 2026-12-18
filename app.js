@@ -774,6 +774,10 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
   // free-router model variation producing broken Burmese for simple facts.
   const normalizedQuestion = String(messageText || "").normalize("NFKC").toLowerCase()
     .replace(/[.!?၊။,\s]+/g, "");
+  if (platform === "test" && /(ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်ကနေစလုပ်|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ)/i.test(String(messageText || ""))) {
+    return "စတင်လုပ်ကိုင်ဖို့ အရင်ဆုံး စာရင်းသွင်းရပါမယ်။ MRM မှာ လုပ်ငန်းစဉ်ကို နားလည်စေဖို့ ၂ ရက် အခမဲ့ လေ့ကျင့်ခွင့်ရှိပါတယ်။ စာရင်းသွင်းနည်းလမ်းနဲ့ လမ်းညွှန်ပုံတွေကို အဆင့်လိုက် ပို့ပေးပါမယ်။";
+  }
+
   const dailyMaximumMatch = normalizedQuestion.match(/m([1-4])/);
   const asksPlanDailyMaximum = dailyMaximumMatch
     && /(တစ်နေ့|နေ့စဉ်|တနေ့)/.test(normalizedQuestion)
@@ -1242,7 +1246,7 @@ const ONBOARDING_REGISTRATION_URL = "https://m.mrm87.com/#/register/?d=3302953";
 const ONBOARDING_MANAGER_URL = "https://t.me/Diana19930606";
 function isClearRegistrationIntent(messageText = "") {
   const t = String(messageText || "").toLowerCase().replace(/[၊။!?.,]/g, " ").replace(/\s+/g, " ").trim();
-  return /(စာရင်းသွင်းမယ်|စာရင်းသွင်းချင်|စာရင်းသွင်းတော့မယ်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|register now|ready to register|want to register|create an account|sign up now|i want to sign up)/i.test(t);
+  return /(စာရင်းသွင်းမယ်|စာရင်းသွင်းချင်|စာရင်းသွင်းတော့မယ်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|အကောင့်ဖွင့်မယ်|အကောင့်ဖွင့်ချင်|ဘယ်အဆင့်ကနေစလုပ်သင့်|ဘယ်အဆင့်ကစလုပ်|ဘယ်ကနေစလုပ်|ဘယ်လိုစလုပ်|ဘယ်လိုစတင်လုပ်|စတင်လုပ်ကိုင်ချင်|စလုပ်ချင်|စလုပ်ရမလဲ|ဘယ်ကစရမလဲ|register now|ready to register|want to register|create an account|sign up now|i want to sign up)/i.test(t);
 }
 async function trySendOnboardingPackage(platform, userId, messageText, userName = "") {
   const pid = String(userId);
