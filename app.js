@@ -3027,6 +3027,31 @@ app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-str
   const mime = decodeHeader(req.headers["x-file-mime"], "application/octet-stream");
   const caption = decodeHeader(req.headers["x-caption"]).slice(0, 1000);
   const file = req.body;
+  // Compatibility fallback for cached Staging clients that still call /api/send-media
+  // without platform/customer headers. Never enabled outside this exact Staging service.
+  const isLockedStaging = process.env.RENDER_SERVICE_ID === "srv-dcglcggu01pc73e6s00g";
+  if (isLockedStaging && (platform === "test" || (!platform && !userId))) {
+    if (req.auth.role !== "owner") return res.status(403).json({ error: "Main Admin only" });
+    const testUserId = "staging-demo-customer";
+    if (!Buffer.isBuffer(file) || !file.length) return res.status(400).json({ error: "ဖိုင်မရရှိပါ။ ထပ်ရွေးပေးပါ။" });
+    if (file.length > 50 * 1024 * 1024) return res.status(413).json({ error: "ဖိုင်အရွယ်အစား 50 MB ထက် မကျော်ရပါ။" });
+    const testConversationId = "test:" + testUserId;
+    const testExists = await pool.query("SELECT id FROM conversations WHERE id = $1", [testConversationId]);
+    if (!testExists.rowCount) return res.status(404).json({ error: "Staging test customer မရှိပါ။" });
+    const testName = decodeHeader(req.headers["x-file-name"], "upload.bin").slice(0, 240);
+    const testMime = decodeHeader(req.headers["x-file-mime"], "application/octet-stream");
+    const testCaption = decodeHeader(req.headers["x-caption"]).slice(0, 1000);
+    const testExt = path.extname(testName).toLowerCase();
+    const testType = testMime.startsWith("image/") || [".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(testExt) ? "image"
+      : testMime.startsWith("video/") || [".mp4", ".mov", ".m4v"].includes(testExt) ? "video"
+      : testMime.startsWith("audio/") || [".mp3", ".m4a", ".wav", ".ogg"].includes(testExt) ? "audio" : "file";
+    const testMessageId = await saveMessage({ platform: "test", userId: testUserId, userName: "Staging Test Customer", direction: "outgoing", text: testCaption || (testType === "image" ? "ဓာတ်ပုံ (Staging စမ်းသပ်မှု)" : testType === "video" ? "ဗီဒီယို (Staging စမ်းသပ်မှု)" : "ဖိုင် (Staging စမ်းသပ်မှု)"), media: { type: testType, name: testName, mime: testMime, size: file.length }, actor: req.auth, deliveryStatus: "simulated" });
+    if (!testMessageId) return res.status(500).json({ error: "ပုံမှတ်တမ်း သိမ်းမရပါ။" });
+    await pool.query("INSERT INTO message_media_blobs (message_id, file_name, mime_type, file_size, file_data) VALUES ($1,$2,$3,$4,$5)", [testMessageId, testName, testMime, file.length, file]);
+    await pool.query("UPDATE messages SET media_url = $2 WHERE id = $1", [testMessageId, "/api/media/" + testMessageId]);
+    await writeAudit(req.auth, "staging_test_media_saved", testConversationId, { mediaType: testType, fileName: testName, size: file.length });
+    return res.json({ ok: true, simulated: true, messageId: testMessageId, mediaType: testType, fileName: testName, size: file.length });
+  }
   if (!Buffer.isBuffer(file) || !file.length || !userId || !["messenger", "telegram"].includes(platform)) {
     return res.status(400).json({ error: "Missing platform, customer, or file" });
   }
