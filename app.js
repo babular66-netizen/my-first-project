@@ -2986,6 +2986,34 @@ app.post("/api/forward", checkPin, async (req, res) => {
   }
 });
 
+// Staging-only media simulator: save attachments locally for the synthetic test customer.
+// This endpoint is hard-locked to the Staging Render service and never contacts Meta/Telegram.
+app.post("/api/staging/test-media", checkPin, express.raw({ type: "application/octet-stream", limit: "50mb" }), asyncRoute(async (req, res) => {
+  if (process.env.RENDER_SERVICE_ID !== "srv-dcglcggu01pc73e6s00g") return res.status(404).json({ error: "Not found" });
+  if (req.auth.role !== "owner") return res.status(403).json({ error: "Main Admin only" });
+  const userId = "staging-demo-customer";
+  const file = req.body;
+  const decodeHeader = (value, fallback = "") => { try { return decodeURIComponent(String(value || fallback)); } catch { return String(value || fallback); } };
+  const fileName = decodeHeader(req.headers["x-file-name"], "upload.bin").slice(0, 240);
+  const mime = decodeHeader(req.headers["x-file-mime"], "application/octet-stream");
+  const caption = decodeHeader(req.headers["x-caption"]).slice(0, 1000);
+  if (!Buffer.isBuffer(file) || !file.length) return res.status(400).json({ error: "ဖိုင်မရရှိပါ။ ထပ်ရွေးပေးပါ။" });
+  if (file.length > 50 * 1024 * 1024) return res.status(413).json({ error: "ဖိုင်အရွယ်အစား 50 MB ထက် မကျော်ရပါ။" });
+  const conversationId = "test:" + userId;
+  const exists = await pool.query("SELECT id FROM conversations WHERE id = $1", [conversationId]);
+  if (!exists.rowCount) return res.status(404).json({ error: "Staging test customer မရှိပါ။" });
+  const ext = path.extname(fileName).toLowerCase();
+  const mediaType = mime.startsWith("image/") || [".jpg", ".jpeg", ".png", ".webp", ".gif"].includes(ext) ? "image"
+    : mime.startsWith("video/") || [".mp4", ".mov", ".m4v"].includes(ext) ? "video"
+    : mime.startsWith("audio/") || [".mp3", ".m4a", ".wav", ".ogg"].includes(ext) ? "audio" : "file";
+  const messageId = await saveMessage({ platform: "test", userId, userName: "Staging Test Customer", direction: "outgoing", text: caption || (mediaType === "image" ? "ဓာတ်ပုံ (Staging စမ်းသပ်မှု)" : mediaType === "video" ? "ဗီဒီယို (Staging စမ်းသပ်မှု)" : "ဖိုင် (Staging စမ်းသပ်မှု)"), media: { type: mediaType, name: fileName, mime, size: file.length }, actor: req.auth, deliveryStatus: "simulated" });
+  if (!messageId) return res.status(500).json({ error: "ပုံမှတ်တမ်း သိမ်းမရပါ။" });
+  await pool.query(`INSERT INTO message_media_blobs (message_id, file_name, mime_type, file_size, file_data) VALUES ($1,$2,$3,$4,$5)`, [messageId, fileName, mime, file.length, file]);
+  await pool.query("UPDATE messages SET media_url = $2 WHERE id = $1", [messageId, "/api/media/" + messageId]);
+  await writeAudit(req.auth, "staging_test_media_saved", conversationId, { mediaType, fileName, size: file.length });
+  return res.json({ ok: true, simulated: true, messageId, mediaType, fileName, size: file.length });
+}));
+
 // Binary media upload endpoint. Uses the platform's native upload API; no temporary
 // public hosting URL is required for outgoing Messenger or Telegram attachments.
 app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-stream", limit: "50mb" }), async (req, res) => {
