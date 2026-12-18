@@ -774,7 +774,10 @@ async function sendReply(){
  if(!c||!message)return;
  isSending=true;el("sendBtn").disabled=true;
  try{
-  const r=await fetch(apiUrl("/api/send"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({platform:c.platform,userId:c.userId,text:message})});
+  const isStagingTest=c.platform==="test"&&String(c.userId)==="staging-demo-customer";
+  const endpoint=isStagingTest?"/api/staging/test-message":"/api/send";
+  const payload=isStagingTest?{text:message}:{platform:c.platform,userId:c.userId,text:message};
+  const r=await fetch(apiUrl(endpoint),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify(payload)});
   if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(d.error||"HTTP "+r.status)}
   input.value="";await loadChats();el("messagesBox").scrollTop=el("messagesBox").scrollHeight;
  }catch(e){alert("စာပို့မရသေးပါ။ "+e.message)}
