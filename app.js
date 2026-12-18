@@ -2510,7 +2510,7 @@ app.post("/api/staging/test-message", checkPin, asyncRoute(async (req, res) => {
     reply = reply.slice(ADMIN_REVIEW_MARKER.length).trim() || neutralHoldingReply(text);
   }
   if (!reply) reply = neutralHoldingReply(text);
-  reply = reply.replace(/\\[\\[SEND_MEDIA:\\d+\\]\\]/g, "").trim() || neutralHoldingReply(text);
+  reply = reply.replace(/\[\[SEND_MEDIA:\d+\]\]/g, "").trim() || neutralHoldingReply(text);
   await saveMessage({ platform: "test", userId, userName: "Staging Test Customer", direction: "outgoing", text: reply, actor: { name: "MRM AI" }, deliveryStatus: "simulated" });
   if (needsAdmin) await setAdminHandoff(userId, true, "AI က Admin စစ်ဆေးရန် လွှဲထားသည်", "test");
   return res.json({ ok: true, simulated: true, needsAdmin });
