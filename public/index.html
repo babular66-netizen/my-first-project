@@ -794,15 +794,22 @@ async function sendVoiceRecording(){
 }
 async function sendSelectedMedia(){
  const input=el("mediaFileInput"),file=input.files?.[0],c=chats.find(x=>String(x.id)===String(activeId));
- if(!file||!c)return;
- if(file.size>50*1024*1024){alert("ဖိုင်အရွယ်အစား 50 MB ထက် မကျော်ရပါ။");input.value="";return}
+ if(!file){return;}
+ if(!c){alert("ပုံပို့မည့် Customer ကို အရင်ရွေးပါ။");input.value="";return;}
+ if(file.size>50*1024*1024){alert("ဖိုင်အရွယ်အစား 50 MB ထက် မကျော်ရပါ။");input.value="";return;}
+ const isStagingTest=c.platform==="test"&&String(c.userId)==="staging-demo-customer";
  const button=el("attachBtn");button.disabled=true;button.textContent="…";
  try{
   const caption=el("replyInput").value.trim();
-  const r=await fetch(apiUrl("/api/send-media"),{method:"POST",headers:{"Content-Type":"application/octet-stream","x-app-pin":PIN,"x-platform":c.platform,"x-user-id":String(c.userId),"x-file-name":encodeURIComponent(file.name),"x-file-mime":file.type||"application/octet-stream","x-caption":encodeURIComponent(caption)},body:await file.arrayBuffer()});
+  const headers={"Content-Type":"application/octet-stream","x-app-pin":PIN,"x-file-name":encodeURIComponent(file.name),"x-file-mime":file.type||"application/octet-stream","x-caption":encodeURIComponent(caption)};
+  let endpoint="/api/send-media";
+  if(isStagingTest)endpoint="/api/staging/test-media";
+  else {headers["x-platform"]=c.platform;headers["x-user-id"]=String(c.userId);}
+  const r=await fetch(apiUrl(endpoint),{method:"POST",headers,body:await file.arrayBuffer()});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Media ပို့မရပါ။");
   el("replyInput").value="";input.value="";await loadChats();el("messagesBox").scrollTop=el("messagesBox").scrollHeight;
- }catch(e){alert("Media ပို့မရပါ။ "+e.message)}
+  if(isStagingTest)alert("Staging စမ်းသပ်မှုအတွက် ပုံကို Chat ထဲတွင် သိမ်းပြီးပါပြီ။ အပြင် Customer ထံ မပို့ပါ။");
+ }catch(e){alert("Media ပို့မရပါ။ "+e.message);input.value="";}
  finally{button.disabled=false;button.textContent="＋"}
 }
 
