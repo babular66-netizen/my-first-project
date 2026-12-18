@@ -774,11 +774,18 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
   // free-router model variation producing broken Burmese for simple facts.
   const normalizedQuestion = String(messageText || "").normalize("NFKC").toLowerCase()
     .replace(/[.!?၊။,\s]+/g, "");
-  const asksM1DailyMaximum = /m1/.test(normalizedQuestion)
+  const dailyMaximumMatch = normalizedQuestion.match(/m([1-4])/);
+  const asksPlanDailyMaximum = dailyMaximumMatch
     && /(တစ်နေ့|နေ့စဉ်|တနေ့)/.test(normalizedQuestion)
     && /(အများဆုံး|အမြင့်ဆုံး|ဘယ်လောက်|ရနိုင်|ရမလဲ|ဝင်ငွေ)/.test(normalizedQuestion);
-  if (asksM1DailyMaximum) {
-    return "ဟုတ်ကဲ့။ M1 အကောင့်မှာ တစ်နေ့ လုပ်ငန်း ၆ ခု လုပ်နိုင်ပြီး တစ်ခုလျှင် ၁၅၀ ကျပ် ရရှိပါတယ်။ လုပ်ငန်း ၆ ခုလုံး ပြီးမြောက်ပါက တစ်နေ့ အများဆုံး ၉၀၀ ကျပ် ရရှိနိုင်ပါတယ်။";
+  if (asksPlanDailyMaximum) {
+    const planAnswers = {
+      1: "ဟုတ်ကဲ့။ M1 အကောင့်မှာ တစ်နေ့ လုပ်ငန်း ၆ ခု လုပ်နိုင်ပြီး တစ်ခုလျှင် ၁၅၀ ကျပ် ရရှိပါတယ်။ လုပ်ငန်း ၆ ခုလုံး ပြီးမြောက်ပါက တစ်နေ့ အများဆုံး ၉၀၀ ကျပ် ရရှိနိုင်ပါတယ်။",
+      2: "ဟုတ်ကဲ့။ M2 အကောင့်မှာ တစ်နေ့ လုပ်ငန်း ၁၀ ခု လုပ်နိုင်ပြီး တစ်ခုလျှင် ၄၀၀ ကျပ် ရရှိပါတယ်။ လုပ်ငန်း ၁၀ ခုလုံး ပြီးမြောက်ပါက တစ်နေ့ အများဆုံး ၄,၀၀၀ ကျပ် ရရှိနိုင်ပါတယ်။",
+      3: "ဟုတ်ကဲ့။ M3 အကောင့်မှာ တစ်နေ့ လုပ်ငန်း ၁၅ ခု လုပ်နိုင်ပြီး တစ်ခုလျှင် ၉၀၀ ကျပ် ရရှိပါတယ်။ လုပ်ငန်း ၁၅ ခုလုံး ပြီးမြောက်ပါက တစ်နေ့ အများဆုံး ၁၃,၅၀၀ ကျပ် ရရှိနိုင်ပါတယ်။",
+      4: "ဟုတ်ကဲ့။ M4 အကောင့်မှာ တစ်နေ့ လုပ်ငန်း ၂၀ ခု လုပ်နိုင်ပြီး တစ်ခုလျှင် ၁,၄၀၀ ကျပ် ရရှိပါတယ်။ လုပ်ငန်း ၂၀ ခုလုံး ပြီးမြောက်ပါက တစ်နေ့ အများဆုံး ၂၈,၀၀၀ ကျပ် ရရှိနိုင်ပါတယ်။"
+    };
+    return planAnswers[dailyMaximumMatch[1]];
   }
 
   if (!process.env.OPENROUTER_API_KEY) {
