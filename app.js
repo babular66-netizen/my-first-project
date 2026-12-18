@@ -763,6 +763,11 @@ function hasUnapprovedAIUrl(reply, settings, platform) {
 }
 
 async function getMessengerAIReply(senderId, messageText, platform = "messenger") {
+  const normalizedGreeting = String(messageText || "").trim().toLowerCase().replace(/[.!?၊။\s]+/g, " ");
+  if (["hi", "hello", "hey", "မင်္ဂလာပါ", "ဟယ်လို", "mingalarpar"].includes(normalizedGreeting)) {
+    return "မင်္ဂလာပါ။ MRM Online Marketing မှ ကြိုဆိုပါတယ်။ ဘာအကြောင်း သိချင်ပါသလဲ။";
+  }
+
   if (!process.env.OPENROUTER_API_KEY) {
     console.log("AI: OPENROUTER_API_KEY is missing");
     return null;
