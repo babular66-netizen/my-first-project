@@ -2112,9 +2112,10 @@ app.post("/api/onboarding-assets/upload", checkPin, requireNotStaff, async (req,
     const title = String(req.body?.title || "").trim();
     const allowed = new Set(["MRM Registration Guide 1", "MRM Registration Guide 2"]);
     if (!allowed.has(title)) return res.status(400).json({ error: "Invalid onboarding guide title" });
-    const encoded = String(req.body?.fileBase64 || "").replace(/^data:image\/webp;base64,/i, "");
-    if (!encoded || encoded.length > 80000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return res.status(400).json({ error: "Invalid WebP image data or file exceeds 50 KB" });
+    const encoded = String(req.body?.fileBase64 || "").replace(/^data:image\\/webp;base64,/i, "");
+    if (!encoded || encoded.length > 420000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return res.status(400).json({ error: "Invalid WebP image data or file exceeds 300 KB" });
     const data = Buffer.from(encoded, "base64");
+    if (data.length > 300000 || data.toString("ascii", 0, 4) !== "RIFF" || data.toString("ascii", 8, 12) !== "WEBP") return res.status(400).json({ error: "Only valid WebP files up to 300 KB are accepted" });
     if (data.length > 50000 || data.toString("ascii", 0, 4) !== "RIFF" || data.toString("ascii", 8, 12) !== "WEBP") return res.status(400).json({ error: "Only valid WebP files up to 50 KB are accepted" });
     const filename = title.endsWith("1") ? "registration-guide-1.webp" : "registration-guide-2.webp";
     const saved = [];
