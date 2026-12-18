@@ -67,7 +67,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .customer-row{gap:9px;padding:9px 0}.customer-row .avatar{width:35px;height:35px}.customer-row small{font-size:10px;line-height:1.35}
 .panel{padding:12px}.product-grid{gap:8px}.product-card{padding:11px}.bottom-nav{height:61px}.navitem{font-size:9px;min-width:48px}.navitem span:first-child{font-size:18px}
 .modal{padding:14px;gap:11px;max-height:90dvh}.settingrow{padding:9px}.chat-list,.messages,.page,.modal{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.actor-label{display:block;font-size:9px;opacity:.72;margin-top:4px;text-align:right}.media-preview{display:block;max-width:min(260px,70vw);max-height:260px;border-radius:10px;margin:5px 0}.media-link{display:inline-block;margin:5px 0;padding:7px 10px;border-radius:8px;background:#17171d;color:inherit;text-decoration:underline;font-size:12px}
+.actor-label{display:block;font-size:9px;opacity:.72;margin-top:4px;text-align:right}.media-preview{display:block;width:auto;max-width:min(340px,86vw);max-height:55dvh;object-fit:contain;border-radius:10px;margin:5px 0}.media-link{display:inline-block;margin:5px 0;padding:7px 10px;border-radius:8px;background:#17171d;color:inherit;text-decoration:underline;font-size:12px}
 @media(max-width:380px){.page{padding:9px}.chat-item{padding:9px}.chat-header{padding:7px 9px}.navitem{min-width:43px}}
 @media(min-width:850px){.list-panel{width:min(390px,38vw)}}
 /* Extra compact customer and conversation density */
@@ -103,7 +103,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .msg.incoming{border-bottom-left-radius:4px}
 .msg.outgoing{border-bottom-right-radius:4px}
 .actor-label{font-size:8px;margin-top:3px}
-.media-preview{max-width:min(220px,65vw);max-height:220px}
+.media-preview{max-width:min(340px,86vw);max-height:55dvh}
 .media-link{font-size:10px;padding:5px 8px}
 .composer{gap:6px;padding:7px 8px;align-items:center}
 .composer input{min-height:36px;padding:8px 12px;font-size:12px}
@@ -347,8 +347,8 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 </div></div>
 <div class="modal-backdrop" id="mediaViewerModal"><div class="modal" style="width:min(900px,100%);max-height:94dvh">
  <div class="modalhead"><span id="mediaViewerTitle">Media Preview</span><button class="iconbtn" onclick="closeMediaViewer()">✕</button></div>
- <div id="mediaViewerStage" style="display:grid;place-items:center;overflow:auto;max-height:68dvh;background:#08090c;border-radius:12px;padding:8px">
-  <img id="mediaViewerImage" style="display:none;width:auto;height:auto;max-width:100%;max-height:65dvh;object-fit:contain;transform-origin:center">
+ <div id="mediaViewerStage" style="display:grid;place-items:center;overflow:auto;width:100%;max-height:78dvh;background:#08090c;border-radius:12px;padding:6px">
+  <img id="mediaViewerImage" style="display:none;width:100%;height:auto;max-width:100%;max-height:75dvh;object-fit:contain;transform-origin:center">
   <video id="mediaViewerVideo" controls style="display:none;max-width:100%;max-height:65dvh"></video>
   <audio id="mediaViewerAudio" controls style="display:none;max-width:100%"></audio>
  </div>
