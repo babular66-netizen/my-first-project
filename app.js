@@ -770,6 +770,17 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
     return "မင်္ဂလာပါ။ MRM Online Marketing မှ ကြိုဆိုပါတယ်။ ဘာအကြောင်း သိချင်ပါသလဲ။";
   }
 
+  // Deterministic answers for high-confidence plan questions. This avoids
+  // free-router model variation producing broken Burmese for simple facts.
+  const normalizedQuestion = String(messageText || "").normalize("NFKC").toLowerCase()
+    .replace(/[.!?၊။,\s]+/g, "");
+  const asksM1DailyMaximum = /m1/.test(normalizedQuestion)
+    && /(တစ်နေ့|နေ့စဉ်|တနေ့)/.test(normalizedQuestion)
+    && /(အများဆုံး|အမြင့်ဆုံး|ဘယ်လောက်|ရနိုင်|ရမလဲ|ဝင်ငွေ)/.test(normalizedQuestion);
+  if (asksM1DailyMaximum) {
+    return "ဟုတ်ကဲ့။ M1 အကောင့်မှာ တစ်နေ့ လုပ်ငန်း ၆ ခု လုပ်နိုင်ပြီး တစ်ခုလျှင် ၁၅၀ ကျပ် ရရှိပါတယ်။ လုပ်ငန်း ၆ ခုလုံး ပြီးမြောက်ပါက တစ်နေ့ အများဆုံး ၉၀၀ ကျပ် ရရှိနိုင်ပါတယ်။";
+  }
+
   if (!process.env.OPENROUTER_API_KEY) {
     console.log("AI: OPENROUTER_API_KEY is missing");
     return null;
