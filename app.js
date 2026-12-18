@@ -3126,8 +3126,8 @@ function startHttpServer({ databaseReady = false } = {}) {
       webhookQueueWorkerTick();
     } else {
       console.warn("STAGING NO-DB MODE: database-backed APIs and webhook processing are unavailable.");
-      runStagingWebhookDiagnostics();
     }
+    runStagingWebhookDiagnostics();
   });
 }
 
