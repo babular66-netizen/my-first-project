@@ -1112,11 +1112,21 @@ app.get("/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
   const token = req.query["hub.verify_token"];
   const challenge = req.query["hub.challenge"];
-  if (mode === "subscribe" && VERIFY_TOKEN && token === VERIFY_TOKEN && typeof challenge === "string") {
+  const expectedToken = String(VERIFY_TOKEN || "").trim();
+  const receivedToken = String(token || "").trim();
+  const tokenMatches = Boolean(expectedToken) && receivedToken === expectedToken;
+  if (mode === "subscribe" && tokenMatches && typeof challenge === "string") {
     console.log("META_WEBHOOK_VERIFY", { result: "success" });
     return res.status(200).type("text/plain").send(challenge);
   }
-  console.warn("META_WEBHOOK_VERIFY", { result: "rejected", mode: String(mode || "") });
+  console.warn("META_WEBHOOK_VERIFY", {
+    result: "rejected",
+    mode: String(mode || ""),
+    verifyTokenConfigured: Boolean(expectedToken),
+    verifyTokenReceived: Boolean(receivedToken),
+    verifyTokenMatches: tokenMatches,
+    challengeReceived: typeof challenge === "string"
+  });
   return res.sendStatus(403);
 });
 
