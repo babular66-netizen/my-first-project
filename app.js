@@ -1027,19 +1027,6 @@ ${businessInfo}
   }
 }
 
-// Messenger Webhook Verification
-app.get("/webhook", (req, res) => {
-  const mode = req.query["hub.mode"];
-  const token = req.query["hub.verify_token"];
-  const challenge = req.query["hub.challenge"];
-
-  if (mode === "subscribe" && token === VERIFY_TOKEN) {
-    console.log("WEBHOOK VERIFIED");
-    return res.status(200).send(challenge);
-  }
-  return res.sendStatus(403);
-});
-
 // Messenger Incoming Messages
 async function processMessengerEvent(event, queueEventId = "") {
   if (event.delivery?.mids?.length) {
@@ -1118,6 +1105,30 @@ async function processMessengerEvent(event, queueEventId = "") {
   }
   await sendMessengerAutoReply(senderId, message);
 }
+
+// Meta webhook verification for direct Meta -> Render delivery.
+// Use the same VERIFY_TOKEN configured in Meta and Render; never expose it in logs.
+app.get("/webhook", (req, res) => {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+  const expectedToken = String(VERIFY_TOKEN || "").trim();
+  const receivedToken = String(token || "").trim();
+  const tokenMatches = Boolean(expectedToken) && receivedToken === expectedToken;
+  if (mode === "subscribe" && tokenMatches && typeof challenge === "string") {
+    console.log("META_WEBHOOK_VERIFY", { result: "success" });
+    return res.status(200).type("text/plain").send(challenge);
+  }
+  console.warn("META_WEBHOOK_VERIFY", {
+    result: "rejected",
+    mode: String(mode || ""),
+    verifyTokenConfigured: Boolean(expectedToken),
+    verifyTokenReceived: Boolean(receivedToken),
+    verifyTokenMatches: tokenMatches,
+    challengeReceived: typeof challenge === "string"
+  });
+  return res.sendStatus(403);
+});
 
 // Queue Messenger events durably before acknowledging Meta. Failed processing is retried by the worker.
 app.post("/webhook", async (req, res) => {
@@ -2889,15 +2900,26 @@ app.use((err, req, res, next) => {
 // Start Server
 const PORT = process.env.PORT || 10000;
 
-initDb()
-  .then(() => {
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Bot running on port ${PORT}`);
+function startHttpServer({ databaseReady = false } = {}) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Bot running on port ${PORT}`);
+    if (databaseReady) {
       refreshOldMessengerNames();
       webhookQueueWorkerTick();
-    });
-  })
-  .catch((err) => {
-    console.error("Database init error:", err);
-    process.exit(1);
+    } else {
+      console.warn("ISOLATED WEBHOOK TEST MODE: database-backed APIs and webhook processing are disabled.");
+    }
   });
+}
+
+// Isolated test mode only; normal deployments still require and initialize the database.
+if (process.env.MRM_STAGING_NO_DB === "true") {
+  startHttpServer();
+} else {
+  initDb()
+    .then(() => startHttpServer({ databaseReady: true }))
+    .catch((err) => {
+      console.error("Database init error:", err);
+      process.exit(1);
+    });
+}
