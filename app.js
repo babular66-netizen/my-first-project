@@ -2903,15 +2903,26 @@ app.use((err, req, res, next) => {
 // Start Server
 const PORT = process.env.PORT || 10000;
 
-initDb()
-  .then(() => {
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Bot running on port ${PORT}`);
+function startHttpServer({ databaseReady = false } = {}) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Bot running on port ${PORT}`);
+    if (databaseReady) {
       refreshOldMessengerNames();
       webhookQueueWorkerTick();
-    });
-  })
-  .catch((err) => {
-    console.error("Database init error:", err);
-    process.exit(1);
+    } else {
+      console.warn("ISOLATED WEBHOOK TEST MODE: database-backed APIs and webhook processing are disabled.");
+    }
   });
+}
+
+// Isolated test mode only; normal deployments still require and initialize the database.
+if (process.env.MRM_STAGING_NO_DB === "true") {
+  startHttpServer();
+} else {
+  initDb()
+    .then(() => startHttpServer({ databaseReady: true }))
+    .catch((err) => {
+      console.error("Database init error:", err);
+      process.exit(1);
+    });
+}
