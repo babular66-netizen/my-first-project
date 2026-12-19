@@ -1119,6 +1119,20 @@ async function processMessengerEvent(event, queueEventId = "") {
   await sendMessengerAutoReply(senderId, message);
 }
 
+// Meta webhook verification for direct Meta -> Render delivery.
+// Use the same VERIFY_TOKEN configured in Meta and Render; never expose it in logs.
+app.get("/webhook", (req, res) => {
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+  if (mode === "subscribe" && VERIFY_TOKEN && token === VERIFY_TOKEN && typeof challenge === "string") {
+    console.log("META_WEBHOOK_VERIFY", { result: "success" });
+    return res.status(200).type("text/plain").send(challenge);
+  }
+  console.warn("META_WEBHOOK_VERIFY", { result: "rejected", mode: String(mode || "") });
+  return res.sendStatus(403);
+});
+
 // Queue Messenger events durably before acknowledging Meta. Failed processing is retried by the worker.
 app.post("/webhook", async (req, res) => {
   const metaSecret = process.env.META_APP_SECRET;
