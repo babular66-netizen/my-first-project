@@ -16,3 +16,29 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
+      - name: Smoke-test webhook routes without a database
+        run: |
+          set -euo pipefail
+          VERIFY_TOKEN=ci-test-token MRM_STAGING_NO_DB=true PORT=18765 node app.js > /tmp/mrm-webhook-test.log 2>&1 &
+          APP_PID=$!
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+          READY=0
+          for attempt in $(seq 1 30); do
+            if curl -sS -o /dev/null http://127.0.0.1:18765/webhook; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            cat /tmp/mrm-webhook-test.log
+            echo "Webhook server did not start"
+            exit 1
+          fi
+          VALID_RESPONSE=$(curl -sS -w '\n%{http_code}' 'http://127.0.0.1:18765/webhook?hub.mode=subscribe&hub.verify_token=ci-test-token&hub.challenge=ci-challenge')
+          test "$VALID_RESPONSE" = "$(printf 'ci-challenge\n200')"
+          INVALID_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:18765/webhook?hub.mode=subscribe&hub.verify_token=wrong-token&hub.challenge=ci-challenge')
+          test "$INVALID_STATUS" = "403"
+          POST_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"object":"not-a-page"}' http://127.0.0.1:18765/webhook)
+          test "$POST_STATUS" = "404"
+          echo "GET verification success, invalid token rejected, POST route reachable."
