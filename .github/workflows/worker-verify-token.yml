@@ -1,0 +1,28 @@
+name: Cloudflare Worker verification tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "worker.js"
+      - "tests/worker-verify-token.test.mjs"
+      - ".github/workflows/worker-verify-token.yml"
+  push:
+    branches:
+      - "fix/cloudflare-verify-token-trim-20261220"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Worker verification tests
+        run: node tests/worker-verify-token.test.mjs
