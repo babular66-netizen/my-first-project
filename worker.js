@@ -4,10 +4,11 @@ export default {
 
     if (request.method === "GET") {
       const mode = url.searchParams.get("hub.mode");
-      const token = url.searchParams.get("hub.verify_token");
+      const token = (url.searchParams.get("hub.verify_token") || "").trim();
+      const expectedToken = (env.VERIFY_TOKEN || "").trim();
       const challenge = url.searchParams.get("hub.challenge");
 
-      if (mode === "subscribe" && token === env.VERIFY_TOKEN) {
+      if (mode === "subscribe" && token && expectedToken && token === expectedToken) {
         return new Response(challenge, { status: 200 });
       }
 
