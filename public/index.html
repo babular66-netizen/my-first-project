@@ -278,6 +278,12 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
  <div class="status">Guide Images များကို Inbox ထဲရှိ Media ကို long-press လုပ်ပြီး AI Media Library ထဲ သိမ်းပါ။</div>
  <button class="action" onclick="openAIEvents()">AI Logs / Errors ကြည့်ရန်</button>
  </div>
+ <div id="facebookConnectGroup" style="margin:12px 0;padding:12px;border:1px solid #34343b;border-radius:12px">
+  <div><b>Facebook Page ချိတ်ဆက်မှု</b><small style="display:block;color:#999;margin:4px 0 8px">MRM Page ကို Facebook Login ဖြင့် ချိတ်ဆက်ပြီး Customer စာဝင်မှုအတွက် Webhook ဖွင့်ရန်</small></div>
+  <button class="action" onclick="connectFacebookPage()">Facebook ဖြင့် ချိတ်ဆက်မည်</button>
+  <button class="action" style="margin-left:6px" onclick="loadFacebookPages()">Page များ ပြန်စစ်မည်</button>
+  <div id="facebookPageList" class="status" style="margin-top:10px">Page ချိတ်ဆက်မှု မစစ်ဆေးရသေးပါ။</div>
+ </div>
  <div class="settingrow"><div><b>အသံ / တုန်ခါမှု</b><small>စာအသစ်ဝင်လျှင် အသိပေးရန်</small></div><input type="checkbox" id="notifSoundToggle" checked></div>
  <div class="settingrow"><div><b>App Theme</b><small>Dark / Light Theme</small></div><select class="field" id="appThemeSelect" style="width:120px"><option value="dark">Dark</option><option value="light">Light</option></select></div>
  <div class="settingrow"><div><b>App Background</b><small>နောက်ခံအရောင် ပြောင်းရန်</small></div><input type="color" id="appBackgroundColor" value="#101014" aria-label="App background color" style="width:48px;height:34px;border:0;background:transparent"></div>
@@ -984,11 +990,41 @@ async function openAIEvents(){
  try{const r=await fetch(apiUrl("/api/admin/ai-events?limit=100"),{headers:{"x-app-pin":PIN}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"AI Logs မရပါ။");box.innerHTML=(d.events||[]).map(x=>`<div class="customer-row"><div class="grow"><b>${escapeHtml(x.platform)} · ${escapeHtml(x.event_type)}</b><small>${escapeHtml(x.conversation_id)}</small><small>${escapeHtml(x.summary||x.error_text||"")}</small><small>${new Date(x.created_at).toLocaleString()}</small></div></div>`).join("")||'<div class="empty">AI Log မရှိသေးပါ။</div>'}catch(e){box.innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}
 }
 
+// FACEBOOK PAGE CONNECTION
+async function loadFacebookPages(){
+ const box=el("facebookPageList");if(!box)return;box.textContent="စစ်ဆေးနေသည်...";
+ try{
+  const r=await fetch(apiUrl("/api/facebook/pages"),{headers:{"x-app-pin":PIN}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"Facebook Page စာရင်းမရပါ။");
+  if(!d.pages?.length){box.textContent="Facebook Page မချိတ်ဆက်ရသေးပါ။ Facebook ဖြင့် ချိတ်ဆက်မည် ကိုနှိပ်ပါ။";return}
+  box.innerHTML=d.pages.map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0"><span>${escapeHtml(p.page_name)} ${p.is_selected?"(အသုံးပြုနေသည်)":""}</span>${p.is_selected?"":`<button class="action" onclick="selectFacebookPage('${escapeHtml(p.page_id)}')">ဤ Page ကိုရွေးမည်</button>`}</div>`).join("");
+ }catch(e){box.textContent=e.message}
+}
+async function connectFacebookPage(){
+ try{
+  const r=await fetch(apiUrl("/api/facebook/connect"),{method:"POST",headers:{"x-app-pin":PIN}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"Facebook ချိတ်ဆက်မှု မစတင်နိုင်ပါ။");
+  location.href=d.url;
+ }catch(e){alert(e.message)}
+}
+async function selectFacebookPage(pageId){
+ if(!confirm("ဒီ Facebook Page ကို MRM Inbox အတွက် အသုံးပြုမလား?"))return;
+ try{
+  const r=await fetch(apiUrl("/api/facebook/select"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({pageId})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"Page ရွေးချယ်မရပါ။");
+  alert("Facebook Page ချိတ်ဆက်ပြီး Webhook ကို စာရင်းသွင်းပြီးပါပြီ။");
+  await loadFacebookPages();
+ }catch(e){alert(e.message)}
+}
+
 // SETTINGS
 async function openSettings(){
  const s=getLocalSettings();el("notifSoundToggle").checked=s.notifSound!==false;el("appBackgroundColor").value=localStorage.getItem(BACKGROUND_KEY)||"#101014";el("appThemeSelect").value=localStorage.getItem(THEME_KEY)||"dark";el("settingsModal").classList.add("open");
  const owner=currentUser?.role==="owner";el("aiSettingsGroup").style.display=owner?"block":"none";el("webhookQueueRow").style.display=owner?"flex":"none";
- if(owner){try{const r=await fetch(apiUrl("/api/settings"),{headers:{"x-app-pin":PIN}});if(r.ok){const d=await r.json();el("autoReplyToggle").checked=!!d.autoReplyEnabled;el("autoReplyText").value=d.customReplyText||"";el("aiToneSelect").value=d.aiTone||"friendly";el("knowledgeBaseText").value=d.knowledgeBase||"";el("registrationUrlInput").value=d.registrationUrl||"";el("managerUrlInput").value=d.managerUrl||""}}catch{}}
+ if(owner){loadFacebookPages();try{const r=await fetch(apiUrl("/api/settings"),{headers:{"x-app-pin":PIN}});if(r.ok){const d=await r.json();el("autoReplyToggle").checked=!!d.autoReplyEnabled;el("autoReplyText").value=d.customReplyText||"";el("aiToneSelect").value=d.aiTone||"friendly";el("knowledgeBaseText").value=d.knowledgeBase||"";el("registrationUrlInput").value=d.registrationUrl||"";el("managerUrlInput").value=d.managerUrl||""}}catch{}}
  checkServerStatus();
 }
 function closeSettings(){el("settingsModal").classList.remove("open")}
