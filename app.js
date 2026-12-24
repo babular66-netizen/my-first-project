@@ -1212,6 +1212,16 @@ app.post("/api/facebook/select", checkPin, requireOwner, asyncRoute(async (req, 
   if (!/^\d{5,30}$/.test(pageId)) return res.status(400).json({ error: "Invalid Page ID" });
   const exists = await pool.query("SELECT page_id FROM facebook_pages WHERE page_id=$1", [pageId]);
   if (!exists.rowCount) return res.status(404).json({ error: "Facebook Page မတွေ့ပါ။ ပြန်ချိတ်ဆက်ပါ။" });
+  const tokenRow = await pool.query("SELECT token_encrypted,token_iv,token_tag FROM facebook_pages WHERE page_id=$1", [pageId]);
+  const pageToken = decryptMetaToken(tokenRow.rows[0]);
+  const subscribeUrl = new URL("https://graph.facebook.com/" + GRAPH_API_VERSION + "/" + pageId + "/subscribed_apps");
+  subscribeUrl.searchParams.set("subscribed_fields", "messages,messaging_postbacks,message_deliveries,message_reads");
+  subscribeUrl.searchParams.set("access_token", pageToken);
+  const subscribed = await fetch(subscribeUrl, { method: "POST", signal: AbortSignal.timeout(20000) });
+  const subscribedData = await subscribed.json().catch(() => ({}));
+  if (!subscribed.ok || subscribedData.error || subscribedData.success !== true) {
+    return res.status(502).json({ error: "Page webhook subscription failed. Check pages_manage_metadata permission and try reconnecting." });
+  }
   await pool.query("UPDATE facebook_pages SET is_selected=(page_id=$1),updated_at=NOW()", [pageId]);
   await writeAudit(req.auth, "facebook_page_selected", null, { pageId });
   res.json({ ok: true });
