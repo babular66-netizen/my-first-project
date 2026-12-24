@@ -24,7 +24,35 @@ function asyncRoute(handler) {
 }
 
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
-const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
+
+const LEGACY_PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
+const META_APP_ID = process.env.META_APP_ID || "";
+const META_APP_SECRET = process.env.META_APP_SECRET || "";
+const META_OAUTH_STATES = new Map();
+function metaTokenKey() {
+  if (!META_APP_SECRET || !META_APP_ID) throw new Error("META_APP_ID / META_APP_SECRET is not configured");
+  return crypto.createHash("sha256").update(META_APP_ID + ":" + META_APP_SECRET).digest();
+}
+function encryptMetaToken(token) {
+  const iv = crypto.randomBytes(12), cipher = crypto.createCipheriv("aes-256-gcm", metaTokenKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(String(token), "utf8"), cipher.final()]);
+  return { encrypted: encrypted.toString("base64"), iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64") };
+}
+function decryptMetaToken(row) {
+  const decipher = crypto.createDecipheriv("aes-256-gcm", metaTokenKey(), Buffer.from(row.token_iv, "base64"));
+  decipher.setAuthTag(Buffer.from(row.token_tag, "base64"));
+  return Buffer.concat([decipher.update(Buffer.from(row.token_encrypted, "base64")), decipher.final()]).toString("utf8");
+}
+async function getActivePageAccessToken() {
+  try {
+    const result = await pool.query("SELECT token_encrypted, token_iv, token_tag FROM facebook_pages WHERE is_selected = TRUE ORDER BY updated_at DESC LIMIT 1");
+    if (result.rows[0]) return decryptMetaToken(result.rows[0]);
+  } catch (err) {
+    if (!/facebook_pages/.test(String(err.message))) console.warn("Facebook Page token lookup failed:", err.message);
+  }
+  return LEGACY_PAGE_ACCESS_TOKEN || "";
+}
+
 const GRAPH_API_VERSION = process.env.GRAPH_API_VERSION || "v23.0";
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const APP_PIN = process.env.APP_PIN || "1234";
@@ -424,14 +452,14 @@ async function setAdminHandoff(senderId, active, reason = "", platform = "messen
 // =====================================
 
 async function getMessengerUserName(senderId) {
-  if (!PAGE_ACCESS_TOKEN) return null;
+  const pageToken = await getActivePageAccessToken();\n  if (!pageToken) return null;
 
   try {
     const url = new URL(
       `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(senderId)}`
     );
     url.searchParams.set("fields", "first_name,last_name");
-    url.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
+    url.searchParams.set("access_token", pageToken);
 
     const response = await fetch(url);
     const data = await response.json();
@@ -1119,7 +1147,75 @@ async function processMessengerEvent(event, queueEventId = "") {
   await sendMessengerAutoReply(senderId, message);
 }
 
-// Queue Messenger events durably before acknowledging Meta. Failed processing is retried by the worker.
+
+// Facebook Page connection: OAuth state is one-time, short-lived, and tied to the authenticated Admin.
+app.post("/api/facebook/connect", checkPin, requireOwner, asyncRoute(async (req, res) => {
+  if (!META_APP_ID || !META_APP_SECRET) return res.status(503).json({ error: "META_APP_ID / META_APP_SECRET ကို Render မှာ သတ်မှတ်ရန်လိုပါသည်။" });
+  const base = String(process.env.RENDER_EXTERNAL_URL || "https://my-first-project-wzdb.onrender.com").replace(/\/$/, "");
+  const redirectUri = base + "/api/facebook/callback";
+  const state = crypto.randomBytes(32).toString("hex");
+  META_OAUTH_STATES.set(state, { expiresAt: Date.now() + 10 * 60 * 1000, redirectUri });
+  const url = new URL("https://www.facebook.com/" + GRAPH_API_VERSION + "/dialog/oauth");
+  url.searchParams.set("client_id", META_APP_ID);
+  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("state", state);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("scope", "pages_show_list,pages_manage_metadata,pages_messaging");
+  res.json({ url: url.toString() });
+}));
+app.get("/api/facebook/callback", asyncRoute(async (req, res) => {
+  const state = String(req.query.state || ""), saved = META_OAUTH_STATES.get(state);
+  META_OAUTH_STATES.delete(state);
+  if (!saved || saved.expiresAt < Date.now()) return res.status(400).send("Facebook connection expired. Return to MRM Inbox and try again.");
+  if (req.query.error || !req.query.code) return res.redirect("/?facebook_connect=cancelled");
+  const tokenUrl = new URL("https://graph.facebook.com/" + GRAPH_API_VERSION + "/oauth/access_token");
+  tokenUrl.searchParams.set("client_id", META_APP_ID);
+  tokenUrl.searchParams.set("client_secret", META_APP_SECRET);
+  tokenUrl.searchParams.set("redirect_uri", saved.redirectUri);
+  tokenUrl.searchParams.set("code", String(req.query.code));
+  const shortResponse = await fetch(tokenUrl, { signal: AbortSignal.timeout(20000) });
+  const shortData = await shortResponse.json().catch(() => ({}));
+  if (!shortResponse.ok || shortData.error || !shortData.access_token) throw new Error("Facebook OAuth token exchange failed: " + JSON.stringify(shortData.error || shortData));
+  const longUrl = new URL("https://graph.facebook.com/" + GRAPH_API_VERSION + "/oauth/access_token");
+  longUrl.searchParams.set("grant_type", "fb_exchange_token");
+  longUrl.searchParams.set("client_id", META_APP_ID);
+  longUrl.searchParams.set("client_secret", META_APP_SECRET);
+  longUrl.searchParams.set("fb_exchange_token", shortData.access_token);
+  const longResponse = await fetch(longUrl, { signal: AbortSignal.timeout(20000) });
+  const longData = await longResponse.json().catch(() => ({}));
+  if (!longResponse.ok || longData.error || !longData.access_token) throw new Error("Facebook long-lived token exchange failed: " + JSON.stringify(longData.error || longData));
+  const pagesUrl = new URL("https://graph.facebook.com/" + GRAPH_API_VERSION + "/me/accounts");
+  pagesUrl.searchParams.set("fields", "id,name,access_token");
+  pagesUrl.searchParams.set("access_token", longData.access_token);
+  const pagesResponse = await fetch(pagesUrl, { signal: AbortSignal.timeout(20000) });
+  const pagesData = await pagesResponse.json().catch(() => ({}));
+  if (!pagesResponse.ok || pagesData.error) throw new Error("Facebook Page list request failed: " + JSON.stringify(pagesData.error || pagesData));
+  let stored = 0;
+  for (const page of (pagesData.data || [])) {
+    if (!page.id || !page.access_token) continue;
+    const enc = encryptMetaToken(page.access_token);
+    await pool.query(`INSERT INTO facebook_pages (page_id,page_name,token_encrypted,token_iv,token_tag)
+      VALUES ($1,$2,$3,$4,$5) ON CONFLICT (page_id) DO UPDATE SET page_name=EXCLUDED.page_name,
+      token_encrypted=EXCLUDED.token_encrypted,token_iv=EXCLUDED.token_iv,token_tag=EXCLUDED.token_tag,updated_at=NOW()`,
+      [String(page.id), String(page.name || "Facebook Page"), enc.encrypted, enc.iv, enc.tag]);
+    stored++;
+  }
+  return res.redirect("/?facebook_connect=" + (stored ? "success" : "no_pages"));
+}));
+app.get("/api/facebook/pages", checkPin, requireOwner, asyncRoute(async (req, res) => {
+  const result = await pool.query("SELECT page_id,page_name,is_selected,updated_at FROM facebook_pages ORDER BY page_name");
+  res.json({ pages: result.rows });
+}));
+app.post("/api/facebook/select", checkPin, requireOwner, asyncRoute(async (req, res) => {
+  const pageId = String(req.body?.pageId || "");
+  if (!/^\d{5,30}$/.test(pageId)) return res.status(400).json({ error: "Invalid Page ID" });
+  const exists = await pool.query("SELECT page_id FROM facebook_pages WHERE page_id=$1", [pageId]);
+  if (!exists.rowCount) return res.status(404).json({ error: "Facebook Page မတွေ့ပါ။ ပြန်ချိတ်ဆက်ပါ။" });
+  await pool.query("UPDATE facebook_pages SET is_selected=(page_id=$1),updated_at=NOW()", [pageId]);
+  await writeAudit(req.auth, "facebook_page_selected", null, { pageId });
+  res.json({ ok: true });
+}));
+\n// Queue Messenger events durably before acknowledging Meta. Failed processing is retried by the worker.
 app.post("/webhook", async (req, res) => {
   const metaSecret = process.env.META_APP_SECRET;
   if (metaSecret) {
@@ -1151,9 +1247,9 @@ app.post("/webhook", async (req, res) => {
 });
 
 async function sendMessengerText(recipientId, text) {
-  if (!PAGE_ACCESS_TOKEN) throw new Error("PAGE_ACCESS_TOKEN is missing");
+  const pageToken = await getActivePageAccessToken();\n  if (!pageToken) throw new Error("Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing");
 
-  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`;
+  const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2187,7 +2283,7 @@ app.post("/api/chats/:id/read", checkPin, async (req, res) => {
       [conversationId, req.auth.id, result.rows[0].last_id]
     );
     // Messenger supports mark_seen. Telegram Bot API has no equivalent read receipt.
-    if (allowed.rows[0].platform === "messenger" && PAGE_ACCESS_TOKEN) {
+    if (allowed.rows[0].platform === "messenger" && await getActivePageAccessToken()) {
       try {
         const seen = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -2630,7 +2726,7 @@ app.post("/api/forward", checkPin, async (req, res) => {
       const copied = copyData.result || {};
       mediaFileId = String(copied.photo?.[copied.photo.length - 1]?.file_id || copied.video?.file_id || copied.voice?.file_id || copied.audio?.file_id || copied.document?.file_id || "");
     } else if (hasMedia && target.platform === "messenger") {
-      if (!PAGE_ACCESS_TOKEN) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
+      if (!await getActivePageAccessToken()) return res.status(400).json({ error: "Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing" });
       let attachmentId = source.media_file_id || "";
       if (!attachmentId && source.media_url) {
         const safeMediaUrl = normalizeMetaMediaUrl(source.media_url);
@@ -2739,7 +2835,7 @@ app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-str
       if (!claim.rowCount) return res.status(409).json({ error: "ဒီ Customer ကို အခြား Admin တစ်ဦးက အရင်တာဝန်ယူသွားပါပြီ။" });
       await writeAudit(req.auth, "conversation_claimed", conversationId);
     }
-    if (platform === "messenger" && !PAGE_ACCESS_TOKEN) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
+    if (platform === "messenger" && !await getActivePageAccessToken()) return res.status(400).json({ error: "Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing" });
     if (platform === "telegram" && !TELEGRAM_BOT_TOKEN) return res.status(400).json({ error: "TELEGRAM_BOT_TOKEN is missing" });
     // Pause automation before sending the Admin's media attachment.
     await setAdminHandoff(userId, true, "Admin ကိုယ်တိုင် စကားဝိုင်းကို ကိုင်တွယ်နေသည်", platform);
