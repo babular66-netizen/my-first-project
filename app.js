@@ -28,7 +28,6 @@ const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
 const LEGACY_PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
 const META_APP_ID = process.env.META_APP_ID || "";
 const META_APP_SECRET = process.env.META_APP_SECRET || "";
-const META_OAUTH_STATES = new Map();
 function metaTokenKey() {
   if (!META_APP_SECRET || !META_APP_ID) throw new Error("META_APP_ID / META_APP_SECRET is not configured");
   return crypto.createHash("sha256").update(META_APP_ID + ":" + META_APP_SECRET).digest();
@@ -357,6 +356,15 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS facebook_oauth_states (
+      state_hash TEXT PRIMARY KEY,
+      redirect_uri TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+  await pool.query("DELETE FROM facebook_oauth_states WHERE expires_at < NOW()");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS audit_logs (
       id BIGSERIAL PRIMARY KEY,
@@ -1166,7 +1174,11 @@ app.post("/api/facebook/connect", checkPin, requireOwner, asyncRoute(async (req,
   const base = String(process.env.RENDER_EXTERNAL_URL || "https://my-first-project-wzdb.onrender.com").replace(/\/$/, "");
   const redirectUri = base + "/api/facebook/callback";
   const state = crypto.randomBytes(32).toString("hex");
-  META_OAUTH_STATES.set(state, { expiresAt: Date.now() + 10 * 60 * 1000, redirectUri });
+  const stateHash = crypto.createHash("sha256").update(state).digest("hex");
+  await pool.query(
+    "INSERT INTO facebook_oauth_states (state_hash, redirect_uri, expires_at) VALUES ($1,$2,NOW() + INTERVAL '10 minutes')",
+    [stateHash, redirectUri]
+  );
   const url = new URL("https://www.facebook.com/" + GRAPH_API_VERSION + "/dialog/oauth");
   url.searchParams.set("client_id", META_APP_ID);
   url.searchParams.set("redirect_uri", redirectUri);
@@ -1176,9 +1188,15 @@ app.post("/api/facebook/connect", checkPin, requireOwner, asyncRoute(async (req,
   res.json({ url: url.toString() });
 }));
 app.get("/api/facebook/callback", asyncRoute(async (req, res) => {
-  const state = String(req.query.state || ""), saved = META_OAUTH_STATES.get(state);
-  META_OAUTH_STATES.delete(state);
-  if (!saved || saved.expiresAt < Date.now()) return res.status(400).send("Facebook connection expired. Return to MRM Inbox and try again.");
+  const state = String(req.query.state || "");
+  if (!/^[a-f0-9]{64}$/i.test(state)) return res.status(400).send("Facebook connection expired. Return to MRM Inbox and try again.");
+  const stateHash = crypto.createHash("sha256").update(state).digest("hex");
+  const stateResult = await pool.query(
+    "DELETE FROM facebook_oauth_states WHERE state_hash=$1 AND expires_at > NOW() RETURNING redirect_uri",
+    [stateHash]
+  );
+  const saved = stateResult.rows[0];
+  if (!saved) return res.status(400).send("Facebook connection expired. Return to MRM Inbox and try again.");
   if (req.query.error || !req.query.code) return res.redirect("/?facebook_connect=cancelled");
   const tokenUrl = new URL("https://graph.facebook.com/" + GRAPH_API_VERSION + "/oauth/access_token");
   tokenUrl.searchParams.set("client_id", META_APP_ID);
