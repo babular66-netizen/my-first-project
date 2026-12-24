@@ -1,0 +1,19 @@
+name: MRM Inbox Node Check
+
+on:
+  pull_request:
+    branches: [mrm-inbox-master-record-compact-ui-20261214]
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: Check app.js syntax
+        run: npm run check
