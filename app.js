@@ -1268,7 +1268,8 @@ async function sendMessengerText(recipientId, text) {
 }
 
 async function sendMessengerMediaAsset(recipientId, asset) {
-  const pageToken = await getActivePageAccessToken();\n  if (!pageToken) throw new Error("Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing");
+  const pageToken = await getActivePageAccessToken();
+  if (!pageToken) throw new Error("Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing");
   const type = asset.media_type === "voice" ? "audio" : asset.media_type;
   let payload;
   if (asset.media_file_id) payload = { attachment_id: String(asset.media_file_id) };
