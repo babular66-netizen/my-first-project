@@ -1023,7 +1023,7 @@ async function selectFacebookPage(pageId){
 // SETTINGS
 async function openSettings(){
  const s=getLocalSettings();el("notifSoundToggle").checked=s.notifSound!==false;el("appBackgroundColor").value=localStorage.getItem(BACKGROUND_KEY)||"#101014";el("appThemeSelect").value=localStorage.getItem(THEME_KEY)||"dark";el("settingsModal").classList.add("open");
- const owner=currentUser?.role==="owner";el("aiSettingsGroup").style.display=owner?"block":"none";el("webhookQueueRow").style.display=owner?"flex":"none";
+ const owner=currentUser?.role==="owner";el("aiSettingsGroup").style.display=owner?"block":"none";el("webhookQueueRow").style.display=owner?"flex":"none";el("facebookConnectGroup").style.display=owner?"block":"none";
  if(owner){loadFacebookPages();try{const r=await fetch(apiUrl("/api/settings"),{headers:{"x-app-pin":PIN}});if(r.ok){const d=await r.json();el("autoReplyToggle").checked=!!d.autoReplyEnabled;el("autoReplyText").value=d.customReplyText||"";el("aiToneSelect").value=d.aiTone||"friendly";el("knowledgeBaseText").value=d.knowledgeBase||"";el("registrationUrlInput").value=d.registrationUrl||"";el("managerUrlInput").value=d.managerUrl||""}}catch{}}
  checkServerStatus();
 }
