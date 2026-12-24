@@ -1132,8 +1132,23 @@ app.post("/webhook", async (req, res) => {
   if (body?.object !== "page") return res.sendStatus(404);
   try {
     let queued = 0;
+    let ignoredChanges = 0;
     for (const entry of body.entry || []) {
-      for (const event of entry.messaging || []) {
+      // Standard Messenger webhooks use entry.messaging[]. Meta's field-test
+      // samples can instead arrive as entry.changes[] with value shaped like
+      // a messaging event. Normalize only verified message-shaped changes.
+      const events = [...(Array.isArray(entry.messaging) ? entry.messaging : [])];
+      for (const change of Array.isArray(entry.changes) ? entry.changes : []) {
+        const value = change?.value;
+        if (change?.field !== "messages" || !value || typeof value !== "object" ||
+            !value.sender?.id || !value.recipient?.id || !value.message ||
+            typeof value.message !== "object" || value.message.is_echo) {
+          ignoredChanges++;
+          continue;
+        }
+        events.push(value);
+      }
+      for (const event of events) {
         const stableId = event.message?.mid || (event.delivery?.mids?.length ? `delivery:${event.delivery.mids.join(",")}` : event.read?.watermark ? `read:${event.sender?.id}:${event.read.watermark}` : crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex"));
         const result = await pool.query(
           `INSERT INTO webhook_event_queue (platform, event_id, payload) VALUES ('messenger',$1,$2::jsonb) ON CONFLICT (platform,event_id) DO NOTHING RETURNING id`,
@@ -1142,7 +1157,7 @@ app.post("/webhook", async (req, res) => {
         queued += result.rowCount || 0;
       }
     }
-    console.log("MESSENGER WEBHOOK QUEUED:", { events: queued });
+    console.log("MESSENGER WEBHOOK QUEUED:", { events: queued, ignoredChanges });
     return res.status(200).send("EVENT_RECEIVED");
   } catch (err) {
     console.error("Messenger webhook queue error:", err);
