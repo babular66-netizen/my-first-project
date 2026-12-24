@@ -286,6 +286,8 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
  <div><label>Manager Link (HTTPS)</label><input class="field" id="managerUrlInput" placeholder="https://..."></div>
  <div class="status">Registration Guide ပုံ ၂ ပုံကို အပေါ်က ခလုတ်များမှ Gallery ထဲကနေ တိုက်ရိုက်ရွေးပြီး သိမ်းနိုင်ပါသည်။</div>
  <button class="action" onclick="openAIEvents()">AI Logs / Errors ကြည့်ရန်</button>
+ <button class="action" id="metaDiagnosticButton" onclick="runMetaWebhookDiagnostic()">Meta Webhook ချိတ်ဆက်မှု စစ်ရန်</button>
+ <div class="status" id="metaDiagnosticResult" style="white-space:pre-wrap;display:none"></div>
  </div>
  <div class="settingrow"><div><b>အသံ / တုန်ခါမှု</b><small>စာအသစ်ဝင်လျှင် အသိပေးရန်</small></div><input type="checkbox" id="notifSoundToggle" checked></div>
  <div class="settingrow"><div><b>App Theme</b><small>Dark / Light Theme</small></div><select class="field" id="appThemeSelect" style="width:120px"><option value="dark">Dark</option><option value="light">Light</option></select></div>
@@ -1062,6 +1064,28 @@ async function openAIEvents(){
 }
 
 // SETTINGS
+async function runMetaWebhookDiagnostic(){
+ if(currentUser?.role!=="owner"){alert("Main Admin သာ စစ်ဆေးနိုင်ပါတယ်။");return}
+ const button=el("metaDiagnosticButton"),box=el("metaDiagnosticResult");
+ button.disabled=true;button.textContent="စစ်ဆေးနေသည်...";box.style.display="block";box.textContent="Meta Page နှင့် Webhook subscription ကို စစ်ဆေးနေသည်...";
+ try{
+  const r=await fetch(apiUrl("/api/admin/meta-webhook-diagnostic"),{headers:{"x-app-pin":PIN}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"HTTP "+r.status);
+  const lines=[];
+  lines.push("စစ်ဆေးမှု: "+(d.ok?"ပြီးပါပြီ":"မအောင်မြင်ပါ"));
+  if(d.page)lines.push("Page: "+(d.page.name||"အမည်မရ")+" ("+d.page.id+")");
+  if(d.step)lines.push("အဆင့်: "+d.step);
+  if(d.subscribedApps?.length){
+   for(const a of d.subscribedApps)lines.push("App: "+(a.name||a.id)+" · Fields: "+(a.subscribedFields.join(", ")||"မရှိ"));
+  }else if(d.ok)lines.push("Subscribed Apps: မတွေ့ပါ");
+  if(d.subscriptionHttpStatus)lines.push("Meta HTTP: "+d.subscriptionHttpStatus);
+  if(d.graphError)lines.push("Meta Error: "+(d.graphError.message||"Unknown")+" · code "+(d.graphError.code??"-")+(d.graphError.subcode?" · subcode "+d.graphError.subcode:""));
+  box.textContent=lines.join("\\n");
+ }catch(e){box.textContent="စစ်ဆေးမှု မအောင်မြင်ပါ: "+e.message}
+ finally{button.disabled=false;button.textContent="Meta Webhook ချိတ်ဆက်မှု စစ်ရန်"}
+}
+
 async function openSettings(){
  const s=getLocalSettings();el("notifSoundToggle").checked=s.notifSound!==false;el("appBackgroundColor").value=localStorage.getItem(BACKGROUND_KEY)||"#101014";el("appThemeSelect").value=localStorage.getItem(THEME_KEY)||"dark";el("settingsModal").classList.add("open");
  const owner=currentUser?.role==="owner";el("aiSettingsGroup").style.display=owner?"block":"none";el("webhookQueueRow").style.display=owner?"flex":"none";
