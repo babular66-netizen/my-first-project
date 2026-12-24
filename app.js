@@ -1100,14 +1100,13 @@ app.get("/api/admin/meta-webhook-diagnostic", checkPin, requireOwner, asyncRoute
     return { httpStatus: response.status, data };
   };
   try {
-    const identity = await graphGet("me?fields=id,name");
-    if (!identity.data?.id) {
-      const e = identity.data?.error || {};
-      return res.status(200).json({ ok: false, step: "page_identity", httpStatus: identity.httpStatus, graphError: { code: e.code || null, subcode: e.error_subcode || null, type: e.type || null, message: e.message || "Unable to identify Page token" } });
-    }
-    const subscriptions = await graphGet(`${encodeURIComponent(identity.data.id)}/subscribed_apps?fields=id,name,subscribed_fields`);
+    // Use the known MRM Page ID directly. Calling /me?fields=id,name requires
+    // pages_read_engagement for some published Pages, although this diagnostic
+    // only needs the Page subscribed_apps edge.
+    const pageId = "1448412768357778";
+    const subscriptions = await graphGet(`${pageId}/subscribed_apps?fields=id,name,subscribed_fields`);
     const e = subscriptions.data?.error || {};
-    return res.json({ ok: !e.message, page: { id: String(identity.data.id), name: String(identity.data.name || "") }, subscribedApps: Array.isArray(subscriptions.data?.data) ? subscriptions.data.data.map(app => ({ id: String(app.id || ""), name: String(app.name || ""), subscribedFields: Array.isArray(app.subscribed_fields) ? app.subscribed_fields : [] })) : [], subscriptionHttpStatus: subscriptions.httpStatus, graphError: e.message ? { code: e.code || null, subcode: e.error_subcode || null, type: e.type || null, message: e.message } : null });
+    return res.json({ ok: !e.message, page: { id: pageId, name: "MRM online marketing" }, subscribedApps: Array.isArray(subscriptions.data?.data) ? subscriptions.data.data.map(app => ({ id: String(app.id || ""), name: String(app.name || ""), subscribedFields: Array.isArray(app.subscribed_fields) ? app.subscribed_fields : [] })) : [], subscriptionHttpStatus: subscriptions.httpStatus, graphError: e.message ? { code: e.code || null, subcode: e.error_subcode || null, type: e.type || null, message: e.message } : null });
   } catch (err) {
     console.error("Meta webhook diagnostic failed:", err.message);
     return res.status(502).json({ ok: false, error: "Meta Graph API diagnostic request failed" });
