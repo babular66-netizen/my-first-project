@@ -347,6 +347,17 @@ async function initDb() {
     );
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS facebook_pages (
+      page_id TEXT PRIMARY KEY,
+      page_name TEXT NOT NULL DEFAULT '',
+      token_encrypted TEXT NOT NULL,
+      token_iv TEXT NOT NULL,
+      token_tag TEXT NOT NULL,
+      is_selected BOOLEAN NOT NULL DEFAULT FALSE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS audit_logs (
       id BIGSERIAL PRIMARY KEY,
       actor_user_id INTEGER NOT NULL DEFAULT 0,
@@ -1226,7 +1237,8 @@ app.post("/api/facebook/select", checkPin, requireOwner, asyncRoute(async (req, 
   await writeAudit(req.auth, "facebook_page_selected", null, { pageId });
   res.json({ ok: true });
 }));
-\n// Queue Messenger events durably before acknowledging Meta. Failed processing is retried by the worker.
+
+// Queue Messenger events durably before acknowledging Meta. Failed processing is retried by the worker.
 app.post("/webhook", async (req, res) => {
   const metaSecret = process.env.META_APP_SECRET;
   if (metaSecret) {
