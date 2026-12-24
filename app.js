@@ -452,7 +452,8 @@ async function setAdminHandoff(senderId, active, reason = "", platform = "messen
 // =====================================
 
 async function getMessengerUserName(senderId) {
-  const pageToken = await getActivePageAccessToken();\n  if (!pageToken) return null;
+  const pageToken = await getActivePageAccessToken();
+  if (!pageToken) return null;
 
   try {
     const url = new URL(
@@ -1247,7 +1248,8 @@ app.post("/webhook", async (req, res) => {
 });
 
 async function sendMessengerText(recipientId, text) {
-  const pageToken = await getActivePageAccessToken();\n  if (!pageToken) throw new Error("Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing");
+  const pageToken = await getActivePageAccessToken();
+  if (!pageToken) throw new Error("Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing");
 
   const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`;
   const response = await fetch(url, {
@@ -1266,7 +1268,7 @@ async function sendMessengerText(recipientId, text) {
 }
 
 async function sendMessengerMediaAsset(recipientId, asset) {
-  if (!PAGE_ACCESS_TOKEN) throw new Error("PAGE_ACCESS_TOKEN is missing");
+  const pageToken = await getActivePageAccessToken();\n  if (!pageToken) throw new Error("Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing");
   const type = asset.media_type === "voice" ? "audio" : asset.media_type;
   let payload;
   if (asset.media_file_id) payload = { attachment_id: String(asset.media_file_id) };
@@ -1274,7 +1276,7 @@ async function sendMessengerMediaAsset(recipientId, asset) {
     const form = new FormData();
     form.append("message", JSON.stringify({ attachment: { type, payload: { is_reusable: true } } }));
     form.append("file", new Blob([asset.file_data], { type: asset.media_mime || "application/octet-stream" }), asset.media_name || "media");
-    const up = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/message_attachments?access_token=${PAGE_ACCESS_TOKEN}`, { method: "POST", body: form });
+    const up = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/message_attachments?access_token=${await getActivePageAccessToken()}`, { method: "POST", body: form });
     const upData = await up.json().catch(() => ({}));
     if (!up.ok || upData.error || !upData.attachment_id) throw new Error("AI media upload failed: " + JSON.stringify(upData));
     payload = { attachment_id: String(upData.attachment_id) };
@@ -1285,7 +1287,7 @@ async function sendMessengerMediaAsset(recipientId, asset) {
   }
   else throw new Error("Approved media asset has no reusable file");
 
-  const response = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`, {
+  const response = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ recipient: { id: recipientId }, message: { attachment: { type, payload } } }),
   });
@@ -2285,7 +2287,7 @@ app.post("/api/chats/:id/read", checkPin, async (req, res) => {
     // Messenger supports mark_seen. Telegram Bot API has no equivalent read receipt.
     if (allowed.rows[0].platform === "messenger" && await getActivePageAccessToken()) {
       try {
-        const seen = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`, {
+        const seen = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ recipient: { id: allowed.rows[0].user_id }, sender_action: "mark_seen" }),
           signal: AbortSignal.timeout(10000),
@@ -2732,7 +2734,7 @@ app.post("/api/forward", checkPin, async (req, res) => {
         const safeMediaUrl = normalizeMetaMediaUrl(source.media_url);
         if (!safeMediaUrl) return res.status(400).json({ error: "မူရင်း Media URL သည် ယုံကြည်ရသော Meta CDN URL မဟုတ်ပါ။" });
         const type = source.media_type === "voice" ? "audio" : source.media_type;
-        const sent = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`, {
+        const sent = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ recipient: { id: target.user_id }, message: { attachment: { type, payload: { url: safeMediaUrl, is_reusable: true } } } }),
         });
@@ -2747,14 +2749,14 @@ app.post("/api/forward", checkPin, async (req, res) => {
         const type = source.media_type === "voice" ? "audio" : source.media_type;
         form.append("message", JSON.stringify({ attachment: { type, payload: { is_reusable: true } } }));
         form.append("file", new Blob([blob.file_data], { type: blob.mime_type }), blob.file_name || "forwarded-media");
-        const up = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/message_attachments?access_token=${PAGE_ACCESS_TOKEN}`, { method: "POST", body: form });
+        const up = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/message_attachments?access_token=${await getActivePageAccessToken()}`, { method: "POST", body: form });
         const upData = await up.json().catch(() => ({}));
         if (!up.ok || upData.error || !upData.attachment_id) throw new Error("Messenger media upload failed: " + JSON.stringify(upData));
         attachmentId = String(upData.attachment_id);
       }
       if (source.text) await sendMessengerText(target.user_id, source.text);
       if (attachmentId) {
-        const sent = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`, {
+        const sent = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ recipient: { id: target.user_id }, message: { attachment: { type: source.media_type === "voice" ? "audio" : source.media_type, payload: { attachment_id: attachmentId } } } }),
         });
@@ -2843,11 +2845,11 @@ app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-str
     let platformMessageId = "";
     let storedUrl = "";
     if (platform === "messenger") {
-      if (!PAGE_ACCESS_TOKEN) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
+      if (!await getActivePageAccessToken()) return res.status(400).json({ error: "Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing" });
       const form = new FormData();
       form.append("message", JSON.stringify({ attachment: { type: (mediaType === "audio" || mediaType === "voice") ? "audio" : mediaType, payload: { is_reusable: true } } }));
       form.append("file", new Blob([file], { type: mime }), fileName);
-      const uploadUrl = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/message_attachments?access_token=${PAGE_ACCESS_TOKEN}`;
+      const uploadUrl = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/message_attachments?access_token=${await getActivePageAccessToken()}`;
       const up = await fetch(uploadUrl, { method: "POST", body: form });
       const upData = await up.json().catch(() => ({}));
       if (!up.ok || upData.error || !upData.attachment_id) throw new Error("Messenger media upload failed: " + JSON.stringify(upData));
@@ -2856,7 +2858,7 @@ app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-str
         const captionSent = await sendMessengerText(userId, caption);
         await saveMessage({ platform, userId, direction: "outgoing", text: caption, actor: req.auth, platformMessageId: captionSent?.message_id || "", deliveryStatus: "sent" });
       }
-      const send = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${PAGE_ACCESS_TOKEN}`, {
+      const send = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${await getActivePageAccessToken()}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recipient: { id: userId }, message: { attachment: { type: mediaType === "voice" ? "audio" : mediaType, payload: { attachment_id: platformFileId } } } }),
       });
@@ -2912,7 +2914,7 @@ app.post("/api/send", checkPin, async (req, res) => {
   if (normalizedText.length > (platform === "messenger" ? 2000 : 4096)) {
     return res.status(413).json({ error: `Message is too long for ${platform}` });
   }
-  if (platform === "messenger" && !PAGE_ACCESS_TOKEN) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
+  if (platform === "messenger" && !await getActivePageAccessToken()) return res.status(400).json({ error: "Facebook Page is not connected and PAGE_ACCESS_TOKEN is missing" });
   if (platform === "telegram" && !TELEGRAM_BOT_TOKEN) return res.status(400).json({ error: "TELEGRAM_BOT_TOKEN is missing" });
 
   try {
