@@ -1027,6 +1027,37 @@ ${businessInfo}
   }
 }
 
+// Main Admin-only, read-only Meta diagnostics. Never return or log the Page token.
+app.get("/api/admin/meta-webhook-diagnostic", checkPin, requireOwner, asyncRoute(async (req, res) => {
+  if (!PAGE_ACCESS_TOKEN) return res.status(503).json({ ok: false, error: "PAGE_ACCESS_TOKEN is not configured" });
+  const graphGet = async (edge) => {
+    const url = new URL(`https://graph.facebook.com/${GRAPH_API_VERSION}/${edge}`);
+    url.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const data = await response.json().catch(() => ({}));
+    return { httpStatus: response.status, data };
+  };
+  try {
+    const identity = await graphGet("me?fields=id,name");
+    if (!identity.data?.id) {
+      const e = identity.data?.error || {};
+      return res.status(200).json({ ok: false, step: "page_identity", httpStatus: identity.httpStatus, graphError: { code: e.code || null, subcode: e.error_subcode || null, type: e.type || null, message: e.message || "Unable to identify Page token" } });
+    }
+    const subscriptions = await graphGet(`${encodeURIComponent(identity.data.id)}/subscribed_apps?fields=id,name,subscribed_fields`);
+    const e = subscriptions.data?.error || {};
+    return res.json({
+      ok: !e.message,
+      page: { id: String(identity.data.id), name: String(identity.data.name || "") },
+      subscribedApps: Array.isArray(subscriptions.data?.data) ? subscriptions.data.data.map(app => ({ id: String(app.id || ""), name: String(app.name || ""), subscribedFields: Array.isArray(app.subscribed_fields) ? app.subscribed_fields : [] })) : [],
+      subscriptionHttpStatus: subscriptions.httpStatus,
+      graphError: e.message ? { code: e.code || null, subcode: e.error_subcode || null, type: e.type || null, message: e.message } : null,
+    });
+  } catch (err) {
+    console.error("Meta webhook diagnostic failed:", err.message);
+    return res.status(502).json({ ok: false, error: "Meta Graph API diagnostic request failed" });
+  }
+}));
+
 // Messenger Webhook Verification
 app.get("/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
