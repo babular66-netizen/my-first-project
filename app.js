@@ -1156,7 +1156,7 @@ app.post("/webhook", async (req, res) => {
 });
 
 async function sendMessengerText(recipientId, text) {
-  if (!(await getMessengerPageToken())) throw new Error("(await getMessengerPageToken()) is missing");
+  if (!(await getMessengerPageToken())) throw new Error("PAGE_ACCESS_TOKEN is missing");
 
   const url = `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${(await getMessengerPageToken())}`;
   const response = await fetch(url, {
@@ -1175,7 +1175,7 @@ async function sendMessengerText(recipientId, text) {
 }
 
 async function sendMessengerMediaAsset(recipientId, asset) {
-  if (!(await getMessengerPageToken())) throw new Error("(await getMessengerPageToken()) is missing");
+  if (!(await getMessengerPageToken())) throw new Error("PAGE_ACCESS_TOKEN is missing");
   const type = asset.media_type === "voice" ? "audio" : asset.media_type;
   let payload;
   if (asset.media_file_id) payload = { attachment_id: String(asset.media_file_id) };
@@ -1679,7 +1679,7 @@ async function metaGraph(pathname, params={}, method="GET") {
 async function getMessengerPageToken() {
   const result=await pool.query("SELECT encrypted_token FROM meta_page_connection WHERE id=1");
   if(result.rows[0]?.encrypted_token) return decryptMetaToken(result.rows[0].encrypted_token);
-  return (await getMessengerPageToken())||"";
+  return process.env.PAGE_ACCESS_TOKEN || "";
 }
 app.get("/api/admin/meta/status",checkPin,requireOwner,asyncRoute(async(req,res)=>{
   const result=await pool.query("SELECT page_id,page_name,connected_at FROM meta_page_connection WHERE id=1");
@@ -2726,7 +2726,7 @@ app.post("/api/forward", checkPin, async (req, res) => {
       const copied = copyData.result || {};
       mediaFileId = String(copied.photo?.[copied.photo.length - 1]?.file_id || copied.video?.file_id || copied.voice?.file_id || copied.audio?.file_id || copied.document?.file_id || "");
     } else if (hasMedia && target.platform === "messenger") {
-      if (!(await getMessengerPageToken())) return res.status(400).json({ error: "(await getMessengerPageToken()) is missing" });
+      if (!(await getMessengerPageToken())) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
       let attachmentId = source.media_file_id || "";
       if (!attachmentId && source.media_url) {
         const safeMediaUrl = normalizeMetaMediaUrl(source.media_url);
@@ -2835,7 +2835,7 @@ app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-str
       if (!claim.rowCount) return res.status(409).json({ error: "ဒီ Customer ကို အခြား Admin တစ်ဦးက အရင်တာဝန်ယူသွားပါပြီ။" });
       await writeAudit(req.auth, "conversation_claimed", conversationId);
     }
-    if (platform === "messenger" && !(await getMessengerPageToken())) return res.status(400).json({ error: "(await getMessengerPageToken()) is missing" });
+    if (platform === "messenger" && !(await getMessengerPageToken())) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
     if (platform === "telegram" && !TELEGRAM_BOT_TOKEN) return res.status(400).json({ error: "TELEGRAM_BOT_TOKEN is missing" });
     // Pause automation before sending the Admin's media attachment.
     await setAdminHandoff(userId, true, "Admin ကိုယ်တိုင် စကားဝိုင်းကို ကိုင်တွယ်နေသည်", platform);
@@ -2843,7 +2843,7 @@ app.post("/api/send-media", checkPin, express.raw({ type: "application/octet-str
     let platformMessageId = "";
     let storedUrl = "";
     if (platform === "messenger") {
-      if (!(await getMessengerPageToken())) return res.status(400).json({ error: "(await getMessengerPageToken()) is missing" });
+      if (!(await getMessengerPageToken())) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
       const form = new FormData();
       form.append("message", JSON.stringify({ attachment: { type: (mediaType === "audio" || mediaType === "voice") ? "audio" : mediaType, payload: { is_reusable: true } } }));
       form.append("file", new Blob([file], { type: mime }), fileName);
@@ -2912,7 +2912,7 @@ app.post("/api/send", checkPin, async (req, res) => {
   if (normalizedText.length > (platform === "messenger" ? 2000 : 4096)) {
     return res.status(413).json({ error: `Message is too long for ${platform}` });
   }
-  if (platform === "messenger" && !(await getMessengerPageToken())) return res.status(400).json({ error: "(await getMessengerPageToken()) is missing" });
+  if (platform === "messenger" && !(await getMessengerPageToken())) return res.status(400).json({ error: "PAGE_ACCESS_TOKEN is missing" });
   if (platform === "telegram" && !TELEGRAM_BOT_TOKEN) return res.status(400).json({ error: "TELEGRAM_BOT_TOKEN is missing" });
 
   try {

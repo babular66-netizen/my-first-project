@@ -447,6 +447,7 @@ async function unlock(){
 el("pinInput").addEventListener("keydown",e=>{if(e.key==="Enter")unlock()});
 
 function showPage(page,button){
+ if(page==="More" && currentUser?.role==="owner"){const row=el("metaPageConnectionRow");if(row)row.style.display="flex";}
  const names={Home:"homePage",Inbox:"inboxPage",Customers:"customersPage",Products:"productsPage",More:"morePage"};
  Object.values(names).forEach(id=>el(id).classList.remove("active"));
  el(names[page]||"homePage").classList.add("active");
@@ -1073,6 +1074,6 @@ async function registerCapacitorPush(){
  }catch(e){el("notifPermText").textContent="Push: "+(e.message||"Unavailable")}
 }
 </script>
-<div class="modal" id="metaPageModal"><div class="modal-card"><div class="modal-head"><b>Facebook Page ချိတ်ဆက်မှု</b><button class="icon-btn" onclick="el('metaPageModal').classList.remove('open')">✕</button></div><div id="metaPageModalBody" class="modal-body"><div class="empty">အခြေအနေ ရယူနေသည်...</div></div></div></div>
+<div class="modal-backdrop" id="metaPageModal"><div class="modal"><div class="modalhead"><b>Facebook Page ချိတ်ဆက်မှု</b><button class="iconbtn" onclick="el('metaPageModal').classList.remove('open')">✕</button></div><div id="metaPageModalBody"><div class="empty">အခြေအနေ ရယူနေသည်...</div></div></div></div>
 </body>
 </html>
