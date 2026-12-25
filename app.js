@@ -1945,6 +1945,8 @@ app.post("/api/admin/meta/connect/start",checkPin,requireOwner,asyncRoute(async(
   const state=crypto.randomBytes(32).toString("hex"), hash=crypto.createHash("sha256").update(state).digest("hex");
   await pool.query("DELETE FROM meta_oauth_states WHERE expires_at<NOW()");
   await pool.query("INSERT INTO meta_oauth_states(state_hash,expires_at) VALUES($1,NOW()+INTERVAL '10 minutes')",[hash]);
+  // Bind the one-time OAuth state to the initiating browser to prevent login-CSRF.
+  res.setHeader("Set-Cookie", "mrm_meta_oauth_state="+state+"; Path=/auth/meta/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=600");
   const url=new URL("https://www.facebook.com/"+GRAPH_API_VERSION+"/dialog/oauth");
   url.searchParams.set("client_id",META_APP_ID);url.searchParams.set("redirect_uri",META_REDIRECT_URI);
   url.searchParams.set("state",state);url.searchParams.set("response_type","code");
@@ -1953,7 +1955,9 @@ app.post("/api/admin/meta/connect/start",checkPin,requireOwner,asyncRoute(async(
 }));
 app.get("/auth/meta/callback",asyncRoute(async(req,res)=>{
   const state=String(req.query.state||""),code=String(req.query.code||"");
-  if(!/^[a-f0-9]{64}$/i.test(state)||!code||req.query.error) return res.status(400).send("Meta authorization was cancelled or invalid.");
+  const stateCookie=String(req.headers.cookie||"").split(";").map(part=>part.trim()).find(part=>part.startsWith("mrm_meta_oauth_state="))?.slice("mrm_meta_oauth_state=".length)||"";
+  res.setHeader("Set-Cookie","mrm_meta_oauth_state=; Path=/auth/meta/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+  if(!/^[a-f0-9]{64}$/i.test(state)||stateCookie!==state||!code||req.query.error) return res.status(400).send("Meta authorization was cancelled or invalid.");
   const hash=crypto.createHash("sha256").update(state).digest("hex");
   const consumed=await pool.query("DELETE FROM meta_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING state_hash",[hash]);
   if(!consumed.rowCount) return res.status(400).send("Meta authorization state expired or already used. Start again from MRM Inbox.");
