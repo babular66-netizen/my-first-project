@@ -1982,7 +1982,7 @@ app.post("/api/admin/meta/pages/select",checkPin,requireOwner,asyncRoute(async(r
   const result=await pool.query("SELECT page_id,page_name,encrypted_token FROM meta_page_candidates WHERE page_id=$1",[pageId]);
   if(!result.rowCount) return res.status(404).json({error:"Selected Page was not returned by Meta. Reconnect and try again."});
   const page=result.rows[0],token=decryptMetaToken(page.encrypted_token);
-  const fields="messages,messaging_postbacks,message_deliveries,message_reads,messaging_echoes";
+  const fields="messages,messaging_postbacks,message_deliveries,message_reads,message_echoes";
   await metaGraph(pageId+"/subscribed_apps",{subscribed_fields:fields,access_token:token},"POST");
   const verify=await metaGraph(pageId+"/subscribed_apps",{access_token:token});
   if(!(verify.data||[]).some(item=>String(item.id||"")===META_APP_ID)) throw new Error("Meta did not confirm the Page webhook subscription.");
