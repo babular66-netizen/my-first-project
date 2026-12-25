@@ -1694,7 +1694,7 @@ app.post("/api/admin/meta/connect/start",checkPin,requireOwner,asyncRoute(async(
   const url=new URL("https://www.facebook.com/"+GRAPH_API_VERSION+"/dialog/oauth");
   url.searchParams.set("client_id",META_APP_ID);url.searchParams.set("redirect_uri",META_REDIRECT_URI);
   url.searchParams.set("state",state);url.searchParams.set("response_type","code");
-  url.searchParams.set("scope","pages_show_list,pages_manage_metadata,pages_messaging");
+  url.searchParams.set("scope","pages_show_list,pages_read_engagement,pages_manage_metadata,pages_messaging");
   res.json({authorizationUrl:url.toString()});
 }));
 app.get("/auth/meta/callback",asyncRoute(async(req,res)=>{
@@ -1730,6 +1730,7 @@ app.post("/api/admin/meta/pages/select",checkPin,requireOwner,asyncRoute(async(r
   if(!(verify.data||[]).some(item=>String(item.id||"")===META_APP_ID)) throw new Error("Meta did not confirm the Page webhook subscription.");
   await pool.query(`INSERT INTO meta_page_connection(id,page_id,page_name,encrypted_token,connected_at,updated_at) VALUES(1,$1,$2,$3,NOW(),NOW())
     ON CONFLICT(id) DO UPDATE SET page_id=EXCLUDED.page_id,page_name=EXCLUDED.page_name,encrypted_token=EXCLUDED.encrypted_token,connected_at=NOW(),updated_at=NOW()`,[page.page_id,page.page_name,page.encrypted_token]);
+  await pool.query("DELETE FROM meta_page_candidates");
   await writeAudit(req.auth,"meta_page_connected","",{pageId:page.page_id,pageName:page.page_name});
   res.json({ok:true,page:{id:page.page_id,name:page.page_name},subscribed:true});
 }));
