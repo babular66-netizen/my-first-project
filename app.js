@@ -1068,6 +1068,20 @@ async function processMessengerEvent(event, queueEventId = "") {
 
   const senderId = String(event.sender.id);
   const message = String(event.message.text || event.message.quick_reply?.payload || "");
+  // Meta's Page ID is attached when the webhook event is queued. Compare it with
+  // the currently connected Page without logging customer IDs or access tokens.
+  const webhookPageId = String(event.__mrm_page_id || "");
+  if (webhookPageId) {
+    const connectedPage = await pool.query("SELECT page_id FROM meta_page_connection WHERE id = 1");
+    const connectedPageId = String(connectedPage.rows[0]?.page_id || "");
+    console.info("MESSENGER PAGE CONTEXT:", {
+      webhookPageId,
+      connectedPageId,
+      matchesConnectedPage: Boolean(connectedPageId && webhookPageId === connectedPageId),
+    });
+  } else {
+    console.warn("MESSENGER PAGE CONTEXT: webhook Page ID missing from queued event");
+  }
   const userName = await getMessengerUserName(senderId);
   const attachments = Array.isArray(event.message.attachments) ? event.message.attachments : [];
   const dedupeBase = String(event.message.mid || queueEventId || crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex"));
@@ -1143,7 +1157,11 @@ app.post("/webhook", async (req, res) => {
         const stableId = event.message?.mid || (event.delivery?.mids?.length ? `delivery:${event.delivery.mids.join(",")}` : event.read?.watermark ? `read:${event.sender?.id}:${event.read.watermark}` : crypto.createHash("sha256").update(JSON.stringify(event)).digest("hex"));
         const result = await pool.query(
           `INSERT INTO webhook_event_queue (platform, event_id, payload) VALUES ('messenger',$1,$2::jsonb) ON CONFLICT (platform,event_id) DO NOTHING RETURNING id`,
-          [String(stableId), JSON.stringify(event)]
+          [String(stableId), JSON.stringify({
+            ...event,
+            // Internal diagnostic metadata; Meta event fields remain unchanged.
+            __mrm_page_id: String(entry.id || ""),
+          })]
         );
         queued += result.rowCount || 0;
       }
