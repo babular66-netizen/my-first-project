@@ -241,6 +241,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
  <div class="panel">
   <div class="settingrow"><div><b>Switch Profile</b><small>အခြား Admin Account သို့ ပြောင်းရန်</small></div><button class="action" onclick="lockAppAgain()">ပြောင်းရန်</button></div>
   <div class="settingrow"><div><b>Settings</b><small>AI Tone, Knowledge Base, Notifications</small></div><button class="action" onclick="openSettings()">ဖွင့်ရန်</button></div>
+  <div class="settingrow" id="metaPageConnectionRow" style="display:none"><div><b>Facebook Page ချိတ်ဆက်မှု</b><small id="metaPageConnectionStatus">အခြေအနေ စစ်ဆေးရန်</small></div><button class="action" onclick="openMetaPageConnection()">ဖွင့်ရန်</button></div>
   <div class="settingrow"><div><b>Communities</b><small>Community များ</small></div><button class="action" onclick="showMoreAction('communities')">ဖွင့်ရန်</button></div>
   <div class="settingrow"><div><b>Message Requests</b><small>မည်သူမျှ တာဝန်မယူရသေးသော စာများ</small></div><button class="action" onclick="showMoreAction('requests')">ကြည့်ရန်</button></div>
   <div class="settingrow"><div><b>Archive</b><small>သိမ်းဆည်းထားသော စကားပြောခန်းများ</small></div><button class="action" onclick="showMoreAction('archived')">ကြည့်ရန်</button></div>
@@ -457,6 +458,7 @@ async function unlock(){
 el("pinInput").addEventListener("keydown",e=>{if(e.key==="Enter")unlock()});
 
 function showPage(page,button){
+ if(page==="More" && currentUser?.role==="owner"){const row=el("metaPageConnectionRow");if(row)row.style.display="flex";}
  const names={Home:"homePage",Inbox:"inboxPage",Customers:"customersPage",Products:"productsPage",More:"morePage"};
  Object.values(names).forEach(id=>el(id).classList.remove("active"));
  el(names[page]||"homePage").classList.add("active");
@@ -1009,6 +1011,22 @@ async function openAuditLogs(){
  try{const r=await fetch(apiUrl("/api/admin/audit?limit=100"),{headers:{"x-app-pin":PIN}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Log မရပါ။");box.innerHTML=(d.logs||[]).map(x=>`<div class="customer-row"><div class="grow"><b>${escapeHtml(x.actor_name)} · ${escapeHtml(x.action)}</b><small>${escapeHtml(x.conversation_id||"Account")} · ${new Date(x.created_at).toLocaleString()}</small></div></div>`).join("")||'<div class="empty">မှတ်တမ်းမရှိသေးပါ။</div>'}catch(e){box.innerHTML=`<div class="empty">${escapeHtml(e.message)}</div>`}
 }
 
+
+async function openMetaPageConnection(){
+ if(currentUser?.role!=="owner"){alert("Facebook Page ချိတ်ဆက်မှုကို Main Admin သာ စီမံနိုင်ပါတယ်။");return}
+ const modal=el("metaPageModal"),body=el("metaPageModalBody");modal.classList.add("open");body.innerHTML='<div class="empty">အခြေအနေ ရယူနေသည်...</div>';
+ try{
+  const headers={"x-app-pin":PIN},sr=await fetch(apiUrl("/api/admin/meta/status"),{headers}),st=await sr.json();if(!sr.ok)throw Error(st.error||"Status မရပါ။");
+  const pr=await fetch(apiUrl("/api/admin/meta/pages"),{headers}),pd=await pr.json();if(!pr.ok)throw Error(pd.error||"Page list မရပါ။");
+  const connected=st.connected?'<div class="status">ချိတ်ဆက်ထားသည် — '+escapeHtml(st.page.page_name)+' ('+escapeHtml(st.page.page_id)+')</div>':'<div class="empty">Page မချိတ်ဆက်ရသေးပါ။</div>';
+  const pages=(pd.pages||[]).map(p=>'<div class="settingrow"><div><b>'+escapeHtml(p.page_name)+'</b><small>Page ID: '+escapeHtml(p.page_id)+'</small></div><button class="action" onclick="selectMetaPage(\''+escapeHtml(p.page_id)+'\')">ရွေးချယ်မည်</button></div>').join("");
+  body.innerHTML=connected+(st.configured?'<button class="primary" style="width:100%;margin:10px 0" onclick="startMetaPageOAuth()">Facebook ဖြင့် ချိတ်ဆက်မည်</button>':'<div class="empty">Server Environment တွင် Meta OAuth နှင့် Token Encryption Key မပြင်ဆင်ရသေးပါ။</div>')+(pages?'<h3>Meta မှရရှိသော Pages</h3>'+pages:'<div class="empty">Page စာရင်းမရှိသေးပါ။ Facebook ဖြင့် ချိတ်ဆက်ပြီးမှ ရွေးချယ်နိုင်ပါမည်။</div>')+(st.connected?'<button class="action" style="margin-top:12px" onclick="disconnectMetaPage()">ချိတ်ဆက်မှု ဖြုတ်မည်</button>':'');
+  el("metaPageConnectionStatus").textContent=st.connected?("ချိတ်ဆက်ထားသည် — "+st.page.page_name):st.legacyTokenFallback?"လက်ရှိ Token ဖြင့် လုပ်ဆောင်နေသည်":"မချိတ်ဆက်ရသေးပါ";
+ }catch(e){body.innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
+}
+async function startMetaPageOAuth(){try{const r=await fetch(apiUrl("/api/admin/meta/connect/start"),{method:"POST",headers:{"x-app-pin":PIN}}),d=await r.json();if(!r.ok)throw Error(d.error||"OAuth စတင်မရပါ။");location.href=d.authorizationUrl}catch(e){alert(e.message)}}
+async function selectMetaPage(pageId){if(!confirm("ဒီ Facebook Page ကို MRM Inbox အတွက် ချိတ်ဆက်မလား။"))return;try{const r=await fetch(apiUrl("/api/admin/meta/pages/select"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({pageId})}),d=await r.json();if(!r.ok)throw Error(d.error||"Page ချိတ်ဆက်မရပါ။");alert("Meta Page ချိတ်ဆက်ပြီး Webhook ကို အတည်ပြုပြီးပါပြီ။");await openMetaPageConnection()}catch(e){alert(e.message)}}
+async function disconnectMetaPage(){if(!confirm("Facebook Page ချိတ်ဆက်မှုကို ဖြုတ်မလား။"))return;try{const r=await fetch(apiUrl("/api/admin/meta/disconnect"),{method:"POST",headers:{"x-app-pin":PIN}}),d=await r.json();if(!r.ok)throw Error(d.error||"ဖြုတ်မရပါ။");await openMetaPageConnection()}catch(e){alert(e.message)}}
 function showMoreAction(action){
  if(action==="people"){showPage("Customers");return}
  if(action==="requests"||action==="admin"||action==="archived"){
@@ -1157,5 +1175,6 @@ async function registerCapacitorPush(){
  }catch(e){el("notifPermText").textContent="Push: "+(e.message||"Unavailable")}
 }
 </script>
+<div class="modal-backdrop" id="metaPageModal"><div class="modal"><div class="modalhead"><b>Facebook Page ချိတ်ဆက်မှု</b><button class="iconbtn" onclick="el('metaPageModal').classList.remove('open')">✕</button></div><div id="metaPageModalBody"><div class="empty">အခြေအနေ ရယူနေသည်...</div></div></div></div>
 </body>
 </html>
