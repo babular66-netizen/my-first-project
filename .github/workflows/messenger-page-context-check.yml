@@ -1,0 +1,30 @@
+name: Messenger Page context syntax check
+
+on:
+  push:
+    branches:
+      - diagnose/messenger-page-id-20261225
+    paths:
+      - "app.js"
+      - ".github/workflows/messenger-page-context-check.yml"
+  pull_request:
+    branches:
+      - mrm-inbox-master-record-compact-ui-20261214
+    paths:
+      - "app.js"
+
+permissions:
+  contents: read
+
+jobs:
+  node-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check app.js syntax
+        run: node --check app.js
