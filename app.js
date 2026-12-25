@@ -1704,10 +1704,23 @@ app.get("/auth/meta/callback",asyncRoute(async(req,res)=>{
   const state=String(req.query.state||""),code=String(req.query.code||"");
   const stateCookie=String(req.headers.cookie||"").split(";").map(part=>part.trim()).find(part=>part.startsWith("mrm_meta_oauth_state="))?.slice("mrm_meta_oauth_state=".length)||"";
   res.setHeader("Set-Cookie","mrm_meta_oauth_state=; Path=/auth/meta/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
-  if(!/^[a-f0-9]{64}$/i.test(state)||stateCookie!==state||!code||req.query.error) return res.status(400).send("Meta authorization was cancelled or invalid.");
+  // Log only a categorical reason. Never log OAuth state, cookies, authorization code, or provider query values.
+  let rejectionReason="";
+  if(req.query.error) rejectionReason="provider_returned_error";
+  else if(!/^[a-f0-9]{64}$/i.test(state)) rejectionReason="state_missing_or_invalid";
+  else if(!stateCookie) rejectionReason="browser_cookie_missing";
+  else if(stateCookie!==state) rejectionReason="browser_cookie_mismatch";
+  else if(!code) rejectionReason="authorization_code_missing";
+  if(rejectionReason) {
+    console.warn("META_OAUTH_CALLBACK_REJECTED: reason="+rejectionReason);
+    return res.status(400).send("Meta authorization was not completed. Please restart the connection from MRM Inbox.");
+  }
   const hash=crypto.createHash("sha256").update(state).digest("hex");
   const consumed=await pool.query("DELETE FROM meta_oauth_states WHERE state_hash=$1 AND expires_at>NOW() RETURNING state_hash",[hash]);
-  if(!consumed.rowCount) return res.status(400).send("Meta authorization state expired or already used. Start again from MRM Inbox.");
+  if(!consumed.rowCount) {
+    console.warn("META_OAUTH_CALLBACK_REJECTED: reason=state_expired_or_already_used");
+    return res.status(400).send("Meta authorization state expired or already used. Start again from MRM Inbox.");
+  }
   if(!META_APP_ID||!META_APP_SECRET||!META_REDIRECT_URI) return res.status(503).send("Meta OAuth is not configured.");
   const tokenData=await metaGraph("oauth/access_token",{client_id:META_APP_ID,client_secret:META_APP_SECRET,redirect_uri:META_REDIRECT_URI,code});
   let userToken=tokenData.access_token;
