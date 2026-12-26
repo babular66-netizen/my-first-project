@@ -3433,6 +3433,24 @@ async function runStagingWebhookDiagnostics() {
   }
   if (PAGE_ACCESS_TOKEN) {
     try {
+      const identityUrl = new URL(`https://graph.facebook.com/${GRAPH_API_VERSION}/me`);
+      identityUrl.searchParams.set("fields", "id,name");
+      identityUrl.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
+      const identityResponse = await fetch(identityUrl, { signal: AbortSignal.timeout(12000) });
+      const identity = await identityResponse.json().catch(() => ({}));
+      const expectedPageId = "1448412768357778";
+      console.log("STAGING_MESSENGER_TOKEN_IDENTITY:", JSON.stringify({
+        httpOk: identityResponse.ok, apiOk: !identity.error,
+        tokenPageId: String(identity.id || ""),
+        tokenPageName: String(identity.name || "").slice(0, 100),
+        expectedPageId,
+        matchesExpectedPage: Boolean(identity.id && String(identity.id) === expectedPageId),
+        errorCode: identity.error?.code || null,
+        errorSubcode: identity.error?.error_subcode || null,
+        errorType: identity.error?.type || null,
+        errorMessage: String(identity.error?.message || "").slice(0, 180)
+      }));
+
       const url = new URL(`https://graph.facebook.com/${GRAPH_API_VERSION}/1448412768357778/subscribed_apps`);
       url.searchParams.set("access_token", PAGE_ACCESS_TOKEN);
       const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
