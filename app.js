@@ -1713,6 +1713,26 @@ app.get("/api/admin/meta/status",checkPin,requireOwner,asyncRoute(async(req,res)
   const result=await pool.query("SELECT page_id,page_name,connected_at FROM meta_page_connection WHERE id=1");
   res.json({configured:Boolean(META_APP_ID&&META_APP_SECRET&&META_REDIRECT_URI&&META_TOKEN_ENCRYPTION_KEY),connected:Boolean(result.rows[0]),page:result.rows[0]||null,legacyTokenFallback:!result.rows[0]&&Boolean((await getMessengerPageToken()))});
 }));
+app.get("/api/admin/meta/token-diagnostics",checkPin,requireOwner,asyncRoute(async(req,res)=>{
+  if(!META_APP_ID||!META_APP_SECRET) return res.status(503).json({error:"Meta app credentials are not configured"});
+  const connected=await pool.query("SELECT page_id,page_name FROM meta_page_connection WHERE id=1");
+  const connectedPageId=String(connected.rows[0]?.page_id||"");
+  const pageToken=await getMessengerPageToken();
+  if(!pageToken) return res.status(404).json({error:"No connected Page token is available"});
+  const appAccessToken=META_APP_ID+"|"+META_APP_SECRET;
+  const debug=await metaGraph("debug_token",{input_token:pageToken,access_token:appAccessToken});
+  const tokenInfo=debug.data||{};
+  const scopes=Array.isArray(tokenInfo.scopes)?tokenInfo.scopes:[];
+  const granularScopes=Array.isArray(tokenInfo.granular_scopes)?tokenInfo.granular_scopes:[];
+  const profile=await metaGraph("me",{fields:"id,name",access_token:pageToken});
+  res.set("Cache-Control","no-store");
+  res.json({
+    connectedPage:{id:connectedPageId,name:connected.rows[0]?.page_name||""},
+    token:{isValid:Boolean(tokenInfo.is_valid),type:tokenInfo.type||null,appId:String(tokenInfo.app_id||""),matchesCurrentApp:String(tokenInfo.app_id||"")===String(META_APP_ID),profileId:String(tokenInfo.profile_id||""),matchesConnectedPage:Boolean(connectedPageId&&String(tokenInfo.profile_id||"")===connectedPageId),expiresAt:tokenInfo.expires_at||0,dataAccessExpiresAt:tokenInfo.data_access_expires_at||0},
+    pageIdentity:{id:String(profile.id||""),name:String(profile.name||""),matchesConnectedPage:Boolean(connectedPageId&&String(profile.id||"")===connectedPageId)},
+    permissions:{scopes,granularScopeNames:granularScopes.map(item=>String(item.scope||"")),hasPagesMessaging:scopes.includes("pages_messaging"),hasPagesManageMetadata:scopes.includes("pages_manage_metadata"),hasPagesShowList:scopes.includes("pages_show_list")}
+  });
+}));
 app.post("/api/admin/meta/connect/start",checkPin,requireOwner,asyncRoute(async(req,res)=>{
   if(!META_APP_ID||!META_APP_SECRET||!META_REDIRECT_URI) return res.status(503).json({error:"Meta OAuth environment settings are not configured"});
   metaEncryptionKey();
