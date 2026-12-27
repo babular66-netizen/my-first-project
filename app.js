@@ -430,20 +430,29 @@ async function setAdminHandoff(senderId, active, reason = "", platform = "messen
 // =====================================
 
 async function getMessengerUserName(senderId) {
-  if (!(await getMessengerPageToken())) return null;
+  const pageToken = await getMessengerPageToken();
+  if (!pageToken) return null;
 
   try {
     const url = new URL(
       `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(senderId)}`
     );
     url.searchParams.set("fields", "first_name,last_name");
-    url.searchParams.set("access_token", await getMessengerPageToken());
+    url.searchParams.set("access_token", pageToken);
 
     const response = await fetch(url);
     const data = await response.json();
 
     if (!response.ok) {
-      console.warn("Messenger profile lookup unavailable:", data.error?.message || response.status);
+      const graphError = data?.error || {};
+      console.warn("Messenger profile lookup unavailable:", {
+        httpStatus: response.status,
+        graphErrorType: graphError.type || null,
+        graphErrorCode: graphError.code ?? null,
+        graphErrorSubcode: graphError.error_subcode ?? null,
+        graphErrorMessage: graphError.message || null,
+        graphTraceId: graphError.fbtrace_id || null
+      });
       return null;
     }
 
