@@ -1728,7 +1728,7 @@ app.get("/api/admin/meta/token-diagnostics",checkPin,requireOwner,asyncRoute(asy
   res.set("Cache-Control","no-store");
   res.json({
     connectedPage:{id:connectedPageId,name:connected.rows[0]?.page_name||""},
-    token:{isValid:Boolean(tokenInfo.is_valid),type:tokenInfo.type||null,appId:String(tokenInfo.app_id||""),matchesCurrentApp:String(tokenInfo.app_id||"")===String(META_APP_ID),profileId:String(tokenInfo.profile_id||""),matchesConnectedPage:Boolean(connectedPageId&&String(tokenInfo.profile_id||"")===connectedPageId),expiresAt:tokenInfo.expires_at||0,dataAccessExpiresAt:tokenInfo.data_access_expires_at||0},
+    token:{isValid:Boolean(tokenInfo.is_valid),type:tokenInfo.type||null,appId:String(tokenInfo.app_id||""),matchesCurrentApp:String(tokenInfo.app_id||"")===String(META_APP_ID),expiresAt:tokenInfo.expires_at||0,dataAccessExpiresAt:tokenInfo.data_access_expires_at||0},
     pageIdentity:{id:String(profile.id||""),name:String(profile.name||""),matchesConnectedPage:Boolean(connectedPageId&&String(profile.id||"")===connectedPageId)},
     permissions:{scopes,granularScopeNames:granularScopes.map(item=>String(item.scope||"")),hasPagesMessaging:scopes.includes("pages_messaging"),hasPagesManageMetadata:scopes.includes("pages_manage_metadata"),hasPagesShowList:scopes.includes("pages_show_list")}
   });
