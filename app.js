@@ -1935,6 +1935,36 @@ async function getMessengerPageToken() {
   if(result.rows[0]?.encrypted_token) return decryptMetaToken(result.rows[0].encrypted_token);
   return process.env.PAGE_ACCESS_TOKEN || "";
 }
+// Read-only preview of existing Messenger conversations from Meta Business Suite.
+// Main Admin only. This endpoint never imports messages or triggers AI/push side effects.
+app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async(req,res)=>{
+  const connection=await pool.query("SELECT page_id,page_name FROM meta_page_connection WHERE id=1");
+  if(!connection.rows[0]) return res.status(409).json({error:"Meta Page is not connected in MRM Inbox."});
+  const token=await getMessengerPageToken();
+  if(!token) return res.status(503).json({error:"Meta Page access token is unavailable."});
+  const pageId=String(connection.rows[0].page_id||"");
+  if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
+  try {
+    const result=await metaGraph(pageId+"/conversations",{
+      fields:"id,updated_time,participants",
+      platform:"messenger",
+      limit:25,
+      access_token:token
+    });
+    const conversations=Array.isArray(result.data)?result.data:[];
+    const hasMore=Boolean(result.paging?.next||result.paging?.cursors?.after);
+    return res.json({
+      ok:true,mode:"preview_only",
+      page:{id:pageId,name:String(connection.rows[0].page_name||"")},
+      returnedConversations:conversations.length,hasMore,
+      nextCursorAvailable:Boolean(result.paging?.cursors?.after),
+      note:"No messages were imported or changed. This is a read-only first-page preview."
+    });
+  } catch(err) {
+    console.warn("Messenger history preview unavailable:",String(err.message||"Meta API error").slice(0,240));
+    return res.status(502).json({error:"Meta က Conversation စာရင်းကို မပေးနိုင်သေးပါ။ Permission / Advanced Access ကို စစ်ဆေးရန်လိုနိုင်ပါသည်။"});
+  }
+}));
 app.get("/api/admin/meta/status",checkPin,requireOwner,asyncRoute(async(req,res)=>{
   const result=await pool.query("SELECT page_id,page_name,connected_at FROM meta_page_connection WHERE id=1");
   res.json({configured:Boolean(META_APP_ID&&META_APP_SECRET&&META_REDIRECT_URI&&META_TOKEN_ENCRYPTION_KEY),connected:Boolean(result.rows[0]),page:result.rows[0]||null,legacyTokenFallback:!result.rows[0]&&Boolean((await getMessengerPageToken()))});
