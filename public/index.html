@@ -951,7 +951,7 @@ async function previewMessengerHistory(){
   const r=await fetch(apiUrl("/api/admin/meta/history/preview"),{headers:{"x-app-pin":PIN}});
   const d=await r.json();
   if(!r.ok)throw Error(d.error||"Meta စကားပြောဟောင်းစာရင်းကို မစစ်နိုင်ပါ။");
-  alert("Preview ပြီးပါပြီ။\\n\\nMeta Page: "+d.page.name+"\\nပထမစာမျက်နှာတွင် တွေ့သော စကားဝိုင်း: "+d.returnedConversations+" ခု\\nနောက်ထပ်စာမျက်နှာ ရှိ/မရှိ: "+(d.hasMore?"ရှိသည်":"မတွေ့ပါ")+"\\n\\nCustomer စာများကို မသိမ်းရသေးပါ။");
+  alert(["Preview ပြီးပါပြီ။","Meta Page: "+d.page.name,"ပထမစာမျက်နှာတွင် တွေ့သော စကားဝိုင်း: "+d.returnedConversations+" ခု","နောက်ထပ်စာမျက်နှာ ရှိ/မရှိ: "+(d.hasMore?"ရှိသည်":"မတွေ့ပါ"),"Customer စာများကို မသိမ်းရသေးပါ။"].join(String.fromCharCode(10)));
  }catch(e){alert(e.message)}
 }
 async function startMetaPageOAuth(){try{const r=await fetch(apiUrl("/api/admin/meta/connect/start"),{method:"POST",headers:{"x-app-pin":PIN}}),d=await r.json();if(!r.ok)throw Error(d.error||"OAuth စတင်မရပါ။");location.href=d.authorizationUrl}catch(e){alert(e.message)}}
