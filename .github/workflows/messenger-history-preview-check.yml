@@ -40,5 +40,5 @@ jobs:
             checked++;
           }
           if (!checked) throw new Error("No inline JavaScript blocks were checked.");
-          console.log(\`Syntax OK: \${checked} inline script block(s).\`);
+          console.log("Syntax OK: " + checked + " inline script block(s).");
           NODE
