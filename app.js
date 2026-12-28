@@ -1694,6 +1694,7 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
   try {
     const result=await metaGraph(pageId+"/conversations",{
       fields:"id,updated_time,participants",
+      platform:"messenger",
       limit:25,
       access_token:token
     });
