@@ -442,7 +442,7 @@ async function unlock(){
    const data=await login.json().catch(()=>({}));if(!login.ok)throw Error(data.error||"Admin Login မအောင်မြင်ပါ။");
    PIN=data.token;currentUser=data.user;
   }else{
-   if(!PIN)return;
+   if(!PIN){el("lockError").textContent="Main Admin PIN ထည့်ပြီးမှ ဝင်မည်ကို နှိပ်ပါ။";return;}
    const me=await fetch(apiUrl("/api/auth/me"),{headers:{"x-app-pin":PIN}});
    if(me.status===401)throw Error("PIN မှားနေပါတယ်။ ပြန်စစ်ပါ။");
    if(!me.ok)throw Error("Server ကို ချိတ်ဆက်မရပါ။");
