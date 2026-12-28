@@ -1690,7 +1690,7 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
   const token=await getMessengerPageToken();
   if(!token) return res.status(503).json({error:"Meta Page access token is unavailable."});
   const pageId=String(connection.rows[0].page_id||"");
-  if(!/^\\d{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
+  if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
   try {
     const result=await metaGraph(pageId+"/conversations",{
       platform:"messenger",
