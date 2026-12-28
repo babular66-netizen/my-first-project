@@ -1693,7 +1693,6 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
   if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
   try {
     const result=await metaGraph(pageId+"/conversations",{
-      platform:"messenger",
       fields:"id,updated_time,participants",
       limit:25,
       access_token:token
