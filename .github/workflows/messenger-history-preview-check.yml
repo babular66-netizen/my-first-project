@@ -29,16 +29,16 @@ jobs:
           node <<'NODE'
           const fs = require("node:fs");
           const html = fs.readFileSync("public/index.html", "utf8");
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
           let checked = 0;
           for (const match of scripts) {
             const attrs = match[1] || "";
-            if (/type\\s*=\\s*["'](?:application\\/json|application\\/ld\\+json)["']/i.test(attrs)) continue;
+            if (/type\s*=\s*["'](?:application\/json|application\/ld\+json)["']/i.test(attrs)) continue;
             const source = match[2].trim();
             if (!source) continue;
             new Function(source);
             checked++;
           }
           if (!checked) throw new Error("No inline JavaScript blocks were checked.");
-          console.log(`Syntax OK: ${checked} inline script block(s).`);
+          console.log(\`Syntax OK: \${checked} inline script block(s).\`);
           NODE
