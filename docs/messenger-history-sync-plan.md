@@ -7,7 +7,7 @@ Status: planning only. This branch is based directly on the Production branch an
 The supported Graph API path is the Page Conversations API: list conversations for the Page, then read each conversation's messages.
 
 For Messenger conversations with a Facebook Page, Meta documents:
-- A Page access token issued to a person with the Page's `MESSAGING` or `MODERATE` task.
+- A Page access token issued to a person who can perform the Page's `MESSAGING` task.
 - `pages_manage_metadata`, `pages_read_engagement`, and `pages_messaging`.
 - Advanced Access to read conversations with people who do not have a role on the messaging app, Page, or business.
 
