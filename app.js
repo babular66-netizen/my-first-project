@@ -1981,10 +1981,7 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
   if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
   try {
     const page=await metaGraph(pageId+"/conversations",{
-      fields:"id,updated_time,participants",
-      platform:"messenger",
-      limit:1,
-      access_token:token
+      fields:"id,updated_time,participants",platform:"messenger",limit:1,access_token:token
     });
     const conversation=Array.isArray(page.data)?page.data[0]:null;
     if(!conversation?.id) return res.status(404).json({error:"စမ်းသပ်သိမ်းရန် စကားဝိုင်း မတွေ့ပါ။"});
@@ -1992,68 +1989,63 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
     const customer=participants.find(person=>String(person.id||"")!==pageId);
     if(!customer?.id) return res.status(422).json({error:"Customer အချက်အလက်ကို Meta မှ မရရှိပါ။"});
     const history=await metaGraph(String(conversation.id)+"/messages",{
-      fields:"id,created_time,from,to,message,attachments",
-      limit:100,
-      access_token:token
+      fields:"id,created_time,from,to,message,attachments",limit:100,access_token:token
     });
     const sourceMessages=Array.isArray(history.data)?history.data:[];
-    const sorted=sourceMessages.map(message=>({
-      message,
-      time:new Date(message.created_time||0)
-    })).filter(item=>item.message?.id&&Number.isFinite(item.time.getTime()))
+    const sorted=sourceMessages.map(message=>({message,time:new Date(message.created_time||"")}))
+      .filter(item=>item.message?.id&&item.message?.created_time&&Number.isFinite(item.time.getTime()))
       .sort((a,b)=>a.time-b.time);
     const conversationId="messenger:"+String(customer.id);
     const userName=String(customer.name||("MESSENGER User ("+customer.id+")"));
+    const latest=sorted[sorted.length-1]||null;
+    const latestAttachment=latest&&Array.isArray(latest.message.attachments?.data)?latest.message.attachments.data[0]:null;
+    const latestType=String(latestAttachment?.type||"");
+    const latestLabel=latestType==="image"?"ဓာတ်ပုံ":latestType==="video"?"ဗီဒီယို":latestType==="audio"?"အသံဖိုင်":latestType?"ဖိုင်":"";
+    const latestText=latest?String(latest.message.message||"").trim()||(latestLabel?("["+latestLabel+"]"):""):"";
+    // Create the parent conversation first to satisfy the messages foreign key.
+    await pool.query(
+      `INSERT INTO conversations (id,platform,user_id,user_name,last_message,updated_at)
+       VALUES ($1,'messenger',$2,$3,$4,$5)
+       ON CONFLICT (id) DO UPDATE SET
+         user_name=CASE WHEN conversations.user_name LIKE 'MESSENGER User (%' THEN EXCLUDED.user_name ELSE conversations.user_name END`,
+      [conversationId,String(customer.id),userName,"",latest?.time||new Date(conversation.updated_time||Date.now())]
+    );
     let imported=0;
-    let latestText="";
-    let latestTime=null;
     for(const item of sorted){
       const message=item.message;
-      const fromId=String(message.from?.id||"");
-      const direction=fromId===pageId?"outgoing":"incoming";
-      const attachmentList=Array.isArray(message.attachments?.data)?message.attachments.data:[];
-      const firstAttachment=attachmentList[0]||null;
-      const attachmentType=String(firstAttachment?.type||"");
+      const direction=String(message.from?.id||"")===pageId?"outgoing":"incoming";
+      const attachments=Array.isArray(message.attachments?.data)?message.attachments.data:[];
+      const attachmentType=String(attachments[0]?.type||"");
       const attachmentLabel=attachmentType==="image"?"ဓာတ်ပုံ":attachmentType==="video"?"ဗီဒီယို":attachmentType==="audio"?"အသံဖိုင်":attachmentType?"ဖိုင်":"";
-      const messageText=String(message.message||"").trim() || (attachmentLabel?("["+attachmentLabel+"]"):"");
+      const messageText=String(message.message||"").trim()||(attachmentLabel?("["+attachmentLabel+"]"):"");
       if(!messageText) continue;
-      const createdAt=item.time.toISOString();
       const mediaType=["image","video","audio","file"].includes(attachmentType)?attachmentType:"";
       const result=await pool.query(
         `INSERT INTO messages
           (conversation_id,direction,text,created_at,media_type,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
-         VALUES ($1,$2,$3,$4,$5,NULL,'Meta History Import',$6,'received',$7)
+         VALUES ($1,$2,$3,$4,$5,NULL,'Meta History Import',$6,$7,$8)
          ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
          RETURNING id`,
-        [conversationId,direction,messageText,createdAt,mediaType,String(message.id),"meta-history:"+String(message.id)]
+        [conversationId,direction,messageText,item.time.toISOString(),mediaType,String(message.id),direction==="outgoing"?"sent":"received","meta-history:"+String(message.id)]
       );
       if(result.rowCount) imported++;
-      if(!latestTime||item.time>latestTime){latestTime=item.time;latestText=messageText;}
     }
-    if(sorted.length){
+    if(latest){
       await pool.query(
-        `INSERT INTO conversations (id,platform,user_id,user_name,last_message,updated_at)
-         VALUES ($1,'messenger',$2,$3,$4,$5)
-         ON CONFLICT (id) DO UPDATE SET
-           user_name=CASE WHEN conversations.user_name LIKE 'MESSENGER User (%' THEN EXCLUDED.user_name ELSE conversations.user_name END,
-           last_message=CASE WHEN EXCLUDED.updated_at>=conversations.updated_at THEN EXCLUDED.last_message ELSE conversations.last_message END,
-           updated_at=GREATEST(conversations.updated_at,EXCLUDED.updated_at)`,
-        [conversationId,String(customer.id),userName,latestText||"",latestTime||new Date(conversation.updated_time||Date.now())]
+        `UPDATE conversations SET
+           last_message=CASE WHEN $2::timestamptz>=updated_at THEN $3 ELSE last_message END,
+           updated_at=GREATEST(updated_at,$2::timestamptz)
+         WHERE id=$1`,
+        [conversationId,latest.time.toISOString(),latestText]
       );
     }
     await writeAudit(req.auth,"meta_history_first_conversation_imported",conversationId,{
-      importedMessages:imported,
-      fetchedMessages:sourceMessages.length,
-      hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),
-      stagingOnly:true
+      importedMessages:imported,fetchedMessages:sourceMessages.length,
+      hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),stagingOnly:true
     });
     return res.json({
-      ok:true,
-      stagingOnly:true,
-      pageName:String(connection.rows[0].page_name||""),
-      customerName:userName,
-      importedMessages:imported,
-      fetchedMessages:sourceMessages.length,
+      ok:true,stagingOnly:true,pageName:String(connection.rows[0].page_name||""),customerName:userName,
+      importedMessages:imported,fetchedMessages:sourceMessages.length,
       hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),
       note:"Imported into Staging only. No AI, push notification, or outbound message was triggered."
     });
