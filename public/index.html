@@ -1021,7 +1021,7 @@ async function openMetaPageConnection(){
   const pr=await fetch(apiUrl("/api/admin/meta/pages"),{headers}),pd=await pr.json();if(!pr.ok)throw Error(pd.error||"Page list မရပါ။");
   const connected=st.connected?'<div class="status">ချိတ်ဆက်ထားသည် — '+escapeHtml(st.page.page_name)+' ('+escapeHtml(st.page.page_id)+')</div>':'<div class="empty">Page မချိတ်ဆက်ရသေးပါ။</div>';
   const pages=(pd.pages||[]).map(p=>'<div class="settingrow"><div><b>'+escapeHtml(p.page_name)+'</b><small>Page ID: '+escapeHtml(p.page_id)+'</small></div><button class="action" onclick="selectMetaPage(\''+escapeHtml(p.page_id)+'\')">ရွေးချယ်မည်</button></div>').join("");
-  const historyPreview=st.connected?'<button class="action" style="width:100%;margin:10px 0" onclick="previewMessengerHistory()">Meta Box မှ စကားပြောဟောင်းများ ရှိ/မရှိ စစ်မည် (Preview)</button><div class="empty">Preview သည် စာရင်းကိုသာ စစ်ဆေးမည်ဖြစ်ပြီး Customer စာများကို မသိမ်းသေးပါ။</div>':"";
+  const historyPreview=st.connected?'<button class="action" style="width:100%;margin:10px 0" onclick="previewMessengerHistory()">Meta Box မှ စကားပြောဟောင်းများ ရှိ/မရှိ စစ်မည် (Preview)</button><div class="empty">Preview သည် စာရင်းကိုသာ စစ်ဆေးမည်ဖြစ်ပြီး Customer စာများကို မသိမ်းသေးပါ။</div><button class="primary" style="width:100%;margin:10px 0" onclick="importFirstMessengerHistoryTest()">ပထမစကားဝိုင်း ၁ ခုကို Staging တွင် စမ်းသိမ်းမည်</button><div class="empty">စမ်းသပ်မှုသည် Staging Database တစ်ခုတည်းတွင် စကားဝိုင်း ၁ ခုနှင့် စာ ၁၀၀ ခုအထိသာ သိမ်းမည်။ AI Reply၊ Push Notification နှင့် Customer ထံ စာပို့ခြင်း မလုပ်ပါ။</div>':"";
   body.innerHTML=connected+historyPreview+(st.configured?'<button class="primary" style="width:100%;margin:10px 0" onclick="startMetaPageOAuth()">Facebook ဖြင့် ချိတ်ဆက်မည်</button>':'<div class="empty">Server Environment တွင် Meta OAuth နှင့် Token Encryption Key မပြင်ဆင်ရသေးပါ။</div>')+(pages?'<h3>Meta မှရရှိသော Pages</h3>'+pages:'<div class="empty">Page စာရင်းမရှိသေးပါ။ Facebook ဖြင့် ချိတ်ဆက်ပြီးမှ ရွေးချယ်နိုင်ပါမည်။</div>')+(st.connected?'<button class="action" style="margin-top:12px" onclick="disconnectMetaPage()">ချိတ်ဆက်မှု ဖြုတ်မည်</button>':'');
   el("metaPageConnectionStatus").textContent=st.connected?("ချိတ်ဆက်ထားသည် — "+st.page.page_name):st.legacyTokenFallback?"လက်ရှိ Token ဖြင့် လုပ်ဆောင်နေသည်":"မချိတ်ဆက်ရသေးပါ";
  }catch(e){body.innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
@@ -1029,6 +1029,17 @@ async function openMetaPageConnection(){
 async function previewMessengerHistory(){
  if(currentUser?.role!=="owner"){alert("ဒီလုပ်ဆောင်ချက်ကို Main Admin သာ အသုံးပြုနိုင်ပါတယ်။");return}
  try{const r=await fetch(apiUrl("/api/admin/meta/history/preview"),{headers:{"x-app-pin":PIN}});const d=await r.json();if(!r.ok)throw Error(d.error||"Meta စကားပြောဟောင်းစာရင်းကို မစစ်နိုင်ပါ။");alert(["Preview ပြီးပါပြီ。","Meta Page: "+d.page.name,"ပထမစာမျက်နှာတွင် တွေ့သော စကားဝိုင်း: "+d.returnedConversations+" ခု","နောက်ထပ်စာမျက်နှာ ရှိ/မရှိ: "+(d.hasMore?"ရှိသည်":"မတွေ့ပါ"),"Customer စာများကို မသိမ်းရသေးပါ။"].join(String.fromCharCode(10)));}catch(e){alert(e.message)}
+}
+async function importFirstMessengerHistoryTest(){
+ if(currentUser?.role!=="owner"){alert("ဒီလုပ်ဆောင်ချက်ကို Main Admin သာ အသုံးပြုနိုင်ပါတယ်။");return}
+ if(!confirm("Staging Database ထဲတွင် Meta စကားဝိုင်း ပထမတစ်ခုနှင့် စာ ၁၀၀ ခုအထိကို စမ်းသိမ်းမည်။ Production ကို မထိပါ။ Customer ထံ စာမပို့ပါ။ ဆက်လုပ်မလား။"))return;
+ try{
+  const r=await fetch(apiUrl("/api/admin/meta/history/import-first-test"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"စမ်းသိမ်းမရပါ။");
+  alert(["Staging စမ်းသိမ်းပြီးပါပြီ။","Customer: "+d.customerName,"ရရှိသောစာ: "+d.fetchedMessages+" ခု","အသစ်သိမ်းသောစာ: "+d.importedMessages+" ခု","နောက်ထပ်စာရှိ/မရှိ: "+(d.hasMoreMessages?"ရှိသည်":"မရှိပါ"),"AI / Push / Customer ထံ စာပို့ခြင်း မလုပ်ထားပါ။"].join(String.fromCharCode(10)));
+  await loadChats();
+ }catch(e){alert(e.message)}
 }
 async function startMetaPageOAuth(){try{const r=await fetch(apiUrl("/api/admin/meta/connect/start"),{method:"POST",headers:{"x-app-pin":PIN}}),d=await r.json();if(!r.ok)throw Error(d.error||"OAuth စတင်မရပါ။");location.href=d.authorizationUrl}catch(e){alert(e.message)}}
 async function selectMetaPage(pageId){if(!confirm("ဒီ Facebook Page ကို MRM Inbox အတွက် ချိတ်ဆက်မလား။"))return;try{const r=await fetch(apiUrl("/api/admin/meta/pages/select"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({pageId})}),d=await r.json();if(!r.ok)throw Error(d.error||"Page ချိတ်ဆက်မရပါ။");alert("Meta Page ချိတ်ဆက်ပြီး Webhook ကို အတည်ပြုပြီးပါပြီ။");await openMetaPageConnection()}catch(e){alert(e.message)}}
