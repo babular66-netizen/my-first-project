@@ -438,22 +438,23 @@ async function unlock(){
  try{
   if(username||password){
    if(!username||!password)throw Error("Admin Username နဲ့ Password နှစ်ခုလုံး ထည့်ပါ။");
-   const login=await fetch(apiUrl("/api/auth/login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+   const login=await fetch(apiUrl("/api/auth/login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password}),signal:AbortSignal.timeout(90000)});
    const data=await login.json().catch(()=>({}));if(!login.ok)throw Error(data.error||"Admin Login မအောင်မြင်ပါ။");
    PIN=data.token;currentUser=data.user;
   }else{
    if(!PIN){el("lockError").textContent="Main Admin PIN ထည့်ပြီးမှ ဝင်မည်ကို နှိပ်ပါ။";return;}
-   const me=await fetch(apiUrl("/api/auth/me"),{headers:{"x-app-pin":PIN}});
+   const me=await fetch(apiUrl("/api/auth/me"),{headers:{"x-app-pin":PIN},signal:AbortSignal.timeout(90000)});
    if(me.status===401)throw Error("PIN မှားနေပါတယ်။ ပြန်စစ်ပါ။");
    if(!me.ok)throw Error("Server ကို ချိတ်ဆက်မရပါ။");
    currentUser=(await me.json()).user;
   }
-  const r=await fetch(apiUrl("/api/chats"),{headers:{"x-app-pin":PIN}});
+   el("lockError").textContent="Inbox စာရင်းကို တင်နေသည်...";
+  const r=await fetch(apiUrl("/api/chats"),{headers:{"x-app-pin":PIN},signal:AbortSignal.timeout(90000)});
   if(!r.ok)throw Error("Inbox ကို ချိတ်ဆက်မရပါ။");
   el("lockScreen").style.display="none";el("appScreen").style.display="flex";
   el("webhookQueueRow").style.display=currentUser?.role==="owner"?"flex":"none";
   el("staffPassword").value="";requestNotifPermission();registerCapacitorPush();await loadChats();const savedPage=localStorage.getItem(ACTIVE_PAGE_KEY);if(savedPage&&["Home","Inbox","Customers","Products","More"].includes(savedPage))showPage(savedPage);const savedChat=localStorage.getItem(ACTIVE_CHAT_KEY);if(savedChat&&chats.some(c=>String(c.id)===savedChat))openChat(savedChat);startChatPolling();
- }catch(e){PIN="";currentUser=null;el("lockError").textContent=e.message}
+ }catch(e){PIN="";currentUser=null;el("lockError").textContent=(e.name==="TimeoutError"||e.name==="AbortError")?"Server ချိတ်ဆက်မှု ၉၀ စက္ကန့်အတွင်း မပြီးပါ။ Internet သို့မဟုတ် Server ပြန်နိုးချိန်ကို စစ်ပြီး ထပ်ဝင်ပါ။":e.message}
 }
 el("pinInput").addEventListener("keydown",e=>{if(e.key==="Enter")unlock()});
 
