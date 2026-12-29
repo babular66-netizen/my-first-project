@@ -1965,6 +1965,104 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
     return res.status(502).json({error:"Meta က Conversation စာရင်းကို မပေးနိုင်သေးပါ။ Permission / Advanced Access ကို စစ်ဆေးရန်လိုနိုင်ပါသည်။"});
   }
 }));
+
+// Staging-only one-conversation history import test. Direct SQL inserts deliberately bypass saveMessage()
+// so importing old inbound messages cannot trigger push notifications, AI replies, or outbound messages.
+app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,asyncRoute(async(req,res)=>{
+  const isDedicatedStaging =
+    process.env.RENDER_SERVICE_ID === "srv-dcglcggu01pc73e6s00g" ||
+    process.env.RENDER_EXTERNAL_URL === "https://mrm-inbox-staging-no-db.onrender.com";
+  if (!isDedicatedStaging) return res.status(403).json({error:"ဒီစမ်းသပ်မှုကို Staging တွင်သာ အသုံးပြုနိုင်ပါသည်။"});
+  const connection=await pool.query("SELECT page_id,page_name FROM meta_page_connection WHERE id=1");
+  if(!connection.rows[0]) return res.status(409).json({error:"Meta Page is not connected in MRM Inbox."});
+  const token=await getMessengerPageToken();
+  if(!token) return res.status(503).json({error:"Meta Page access token is unavailable."});
+  const pageId=String(connection.rows[0].page_id||"");
+  if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
+  try {
+    const page=await metaGraph(pageId+"/conversations",{
+      fields:"id,updated_time,participants",
+      platform:"messenger",
+      limit:1,
+      access_token:token
+    });
+    const conversation=Array.isArray(page.data)?page.data[0]:null;
+    if(!conversation?.id) return res.status(404).json({error:"စမ်းသပ်သိမ်းရန် စကားဝိုင်း မတွေ့ပါ။"});
+    const participants=Array.isArray(conversation.participants?.data)?conversation.participants.data:[];
+    const customer=participants.find(person=>String(person.id||"")!==pageId);
+    if(!customer?.id) return res.status(422).json({error:"Customer အချက်အလက်ကို Meta မှ မရရှိပါ။"});
+    const history=await metaGraph(String(conversation.id)+"/messages",{
+      fields:"id,created_time,from,to,message,attachments",
+      limit:100,
+      access_token:token
+    });
+    const sourceMessages=Array.isArray(history.data)?history.data:[];
+    const sorted=sourceMessages.map(message=>({
+      message,
+      time:new Date(message.created_time||0)
+    })).filter(item=>item.message?.id&&Number.isFinite(item.time.getTime()))
+      .sort((a,b)=>a.time-b.time);
+    const conversationId="messenger:"+String(customer.id);
+    const userName=String(customer.name||("MESSENGER User ("+customer.id+")"));
+    let imported=0;
+    let latestText="";
+    let latestTime=null;
+    for(const item of sorted){
+      const message=item.message;
+      const fromId=String(message.from?.id||"");
+      const direction=fromId===pageId?"outgoing":"incoming";
+      const attachmentList=Array.isArray(message.attachments?.data)?message.attachments.data:[];
+      const firstAttachment=attachmentList[0]||null;
+      const attachmentType=String(firstAttachment?.type||"");
+      const attachmentLabel=attachmentType==="image"?"ဓာတ်ပုံ":attachmentType==="video"?"ဗီဒီယို":attachmentType==="audio"?"အသံဖိုင်":attachmentType?"ဖိုင်":"";
+      const messageText=String(message.message||"").trim() || (attachmentLabel?("["+attachmentLabel+"]"):"");
+      if(!messageText) continue;
+      const createdAt=item.time.toISOString();
+      const mediaType=["image","video","audio","file"].includes(attachmentType)?attachmentType:"";
+      const result=await pool.query(
+        `INSERT INTO messages
+          (conversation_id,direction,text,created_at,media_type,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
+         VALUES ($1,$2,$3,$4,$5,NULL,'Meta History Import',$6,'received',$7)
+         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
+         RETURNING id`,
+        [conversationId,direction,messageText,createdAt,mediaType,String(message.id),"meta-history:"+String(message.id)]
+      );
+      if(result.rowCount) imported++;
+      if(!latestTime||item.time>latestTime){latestTime=item.time;latestText=messageText;}
+    }
+    if(sorted.length){
+      await pool.query(
+        `INSERT INTO conversations (id,platform,user_id,user_name,last_message,updated_at)
+         VALUES ($1,'messenger',$2,$3,$4,$5)
+         ON CONFLICT (id) DO UPDATE SET
+           user_name=CASE WHEN conversations.user_name LIKE 'MESSENGER User (%' THEN EXCLUDED.user_name ELSE conversations.user_name END,
+           last_message=CASE WHEN EXCLUDED.updated_at>=conversations.updated_at THEN EXCLUDED.last_message ELSE conversations.last_message END,
+           updated_at=GREATEST(conversations.updated_at,EXCLUDED.updated_at)`,
+        [conversationId,String(customer.id),userName,latestText||"",latestTime||new Date(conversation.updated_time||Date.now())]
+      );
+    }
+    await writeAudit(req.auth,"meta_history_first_conversation_imported",conversationId,{
+      importedMessages:imported,
+      fetchedMessages:sourceMessages.length,
+      hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),
+      stagingOnly:true
+    });
+    return res.json({
+      ok:true,
+      stagingOnly:true,
+      pageName:String(connection.rows[0].page_name||""),
+      customerName:userName,
+      importedMessages:imported,
+      fetchedMessages:sourceMessages.length,
+      hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),
+      note:"Imported into Staging only. No AI, push notification, or outbound message was triggered."
+    });
+  } catch(err) {
+    console.warn("Messenger history first-conversation import failed:",String(err.message||"Meta API error").slice(0,240));
+    return res.status(502).json({error:"ပထမစကားဝိုင်းကို မသိမ်းနိုင်သေးပါ။ Meta Permission သို့မဟုတ် Message History access ကို စစ်ဆေးရန်လိုနိုင်ပါသည်။"});
+  }
+}));
+
 app.get("/api/admin/meta/status",checkPin,requireOwner,asyncRoute(async(req,res)=>{
   const result=await pool.query("SELECT page_id,page_name,connected_at FROM meta_page_connection WHERE id=1");
   res.json({configured:Boolean(META_APP_ID&&META_APP_SECRET&&META_REDIRECT_URI&&META_TOKEN_ENCRYPTION_KEY),connected:Boolean(result.rows[0]),page:result.rows[0]||null,legacyTokenFallback:!result.rows[0]&&Boolean((await getMessengerPageToken()))});
