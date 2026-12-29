@@ -2010,7 +2010,7 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
          user_name=CASE WHEN conversations.user_name LIKE 'MESSENGER User (%' THEN EXCLUDED.user_name ELSE conversations.user_name END`,
       [conversationId,String(customer.id),userName,"",latest?.time||new Date(conversation.updated_time||Date.now())]
     );
-    let imported=0;
+    let imported=0,mediaMessages=0,mediaUrlsSaved=0,mediaUrlsMissing=0;
     for(const item of sorted){
       const message=item.message;
       const direction=String(message.from?.id||"")===pageId?"outgoing":"incoming";
@@ -2032,6 +2032,7 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
       );
       const mediaName=String(attachment.name || attachment.file_name || attachment.title || attachment.payload?.name || "");
       const mediaSize=Number(attachment.size || attachment.file_size || attachment.payload?.size || 0);
+      if(mediaType){mediaMessages++;if(mediaUrl)mediaUrlsSaved++;else mediaUrlsMissing++;}
       const result=await pool.query(
         `INSERT INTO messages
           (conversation_id,direction,text,created_at,media_type,media_url,media_name,media_mime,media_size,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
@@ -2063,6 +2064,7 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
     return res.json({
       ok:true,stagingOnly:true,pageName:String(connection.rows[0].page_name||""),customerName:userName,
       importedMessages:imported,fetchedMessages:sourceMessages.length,
+      mediaMessages,mediaUrlsSaved,mediaUrlsMissing,
       hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),
       note:"Imported into Staging only. No AI, push notification, or outbound message was triggered."
     });
