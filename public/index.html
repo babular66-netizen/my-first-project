@@ -1037,7 +1037,7 @@ async function importFirstMessengerHistoryTest(){
   const r=await fetch(apiUrl("/api/admin/meta/history/import-first-test"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify({})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(d.error||"စမ်းသိမ်းမရပါ။");
-  alert(["Staging စမ်းသိမ်းပြီးပါပြီ။","Customer: "+d.customerName,"ရရှိသောစာ: "+d.fetchedMessages+" ခု","အသစ်သိမ်းသောစာ: "+d.importedMessages+" ခု","Media ပါသောစာ: "+(d.mediaMessages||0)+" ခု","ဖွင့်ရန် URL ရရှိသော Media: "+(d.mediaUrlsSaved||0)+" ခု","URL မရသော Media: "+(d.mediaUrlsMissing||0)+" ခု","နောက်ထပ်စာရှိ/မရှိ: "+(d.hasMoreMessages?"ရှိသည်":"မရှိပါ"),"AI / Push / Customer ထံ စာပို့ခြင်း မလုပ်ထားပါ။"].join(String.fromCharCode(10)));
+  alert(["Staging စမ်းသိမ်းပြီးပါပြီ။","Customer: "+d.customerName,"ရရှိသောစာ: "+d.fetchedMessages+" ခု","အသစ်သိမ်းသောစာ: "+d.importedMessages+" ခု","Media ပါသောစာ: "+(d.mediaMessages||0)+" ခု","ဖွင့်ရန် URL ရရှိသော Media: "+(d.mediaUrlsSaved||0)+" ခု","URL မရသော Media: "+(d.mediaUrlsMissing||0)+" ခု","Database ထဲ ဖိုင်အပြည့်သိမ်းပြီး: "+(d.mediaFilesArchived||0)+" ခု","ဖိုင်သိမ်းမအောင်မြင်: "+(d.mediaArchiveFailed||0)+" ခု","နောက်ထပ်စာရှိ/မရှိ: "+(d.hasMoreMessages?"ရှိသည်":"မရှိပါ"),"AI / Push / Customer ထံ စာပို့ခြင်း မလုပ်ထားပါ။"].join(String.fromCharCode(10)));
   await loadChats();
  }catch(e){alert(e.message)}
 }
