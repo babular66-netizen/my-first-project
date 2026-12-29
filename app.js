@@ -2020,13 +2020,25 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
       const messageText=String(message.message||"").trim()||(attachmentLabel?("["+attachmentLabel+"]"):"");
       if(!messageText) continue;
       const mediaType=["image","video","audio","file"].includes(attachmentType)?attachmentType:"";
+      const attachment=attachments[0]||{};
+      const mediaUrl=normalizeMetaMediaUrl(
+        attachment.payload?.url || attachment.url || attachment.file_url ||
+        attachment.image_data?.url || attachment.video_data?.url || attachment.audio_data?.url || ""
+      );
+      const mediaMime=String(
+        attachment.mime_type || attachment.payload?.mime_type ||
+        attachment.image_data?.mime_type || attachment.video_data?.mime_type ||
+        attachment.audio_data?.mime_type || ""
+      );
+      const mediaName=String(attachment.name || attachment.file_name || attachment.title || attachment.payload?.name || "");
+      const mediaSize=Number(attachment.size || attachment.file_size || attachment.payload?.size || 0);
       const result=await pool.query(
         `INSERT INTO messages
-          (conversation_id,direction,text,created_at,media_type,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
-         VALUES ($1,$2,$3,$4,$5,NULL,'Meta History Import',$6,$7,$8)
+          (conversation_id,direction,text,created_at,media_type,media_url,media_name,media_mime,media_size,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL,'Meta History Import',$10,$11,$12)
          ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
          RETURNING id`,
-        [conversationId,direction,messageText,item.time.toISOString(),mediaType,String(message.id),direction==="outgoing"?"sent":"received","meta-history:"+String(message.id)]
+        [conversationId,direction,messageText,item.time.toISOString(),mediaType,mediaUrl,mediaName,mediaMime,mediaSize,String(message.id),direction==="outgoing"?"sent":"received","meta-history:"+String(message.id)]
       );
       if(result.rowCount) imported++;
     }
