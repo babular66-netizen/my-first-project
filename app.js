@@ -2036,7 +2036,12 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
         `INSERT INTO messages
           (conversation_id,direction,text,created_at,media_type,media_url,media_name,media_mime,media_size,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL,'Meta History Import',$10,$11,$12)
-         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
+         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO UPDATE SET
+           media_type=COALESCE(NULLIF(EXCLUDED.media_type,''),messages.media_type),
+           media_url=COALESCE(NULLIF(EXCLUDED.media_url,''),messages.media_url),
+           media_name=COALESCE(NULLIF(EXCLUDED.media_name,''),messages.media_name),
+           media_mime=COALESCE(NULLIF(EXCLUDED.media_mime,''),messages.media_mime),
+           media_size=GREATEST(messages.media_size,EXCLUDED.media_size)
          RETURNING id`,
         [conversationId,direction,messageText,item.time.toISOString(),mediaType,mediaUrl,mediaName,mediaMime,mediaSize,String(message.id),direction==="outgoing"?"sent":"received","meta-history:"+String(message.id)]
       );
