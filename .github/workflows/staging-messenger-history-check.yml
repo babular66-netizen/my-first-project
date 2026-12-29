@@ -1,0 +1,44 @@
+name: Staging Messenger history checks
+
+on:
+  push:
+    branches:
+      - test/master-ai-rules-20261215
+    paths:
+      - "app.js"
+      - "public/index.html"
+      - ".github/workflows/staging-messenger-history-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Staging branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check backend JavaScript syntax
+        run: node --check app.js
+      - name: Check inline browser JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync("public/index.html", "utf8");
+          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+          let checked = 0;
+          for (const match of scripts) {
+            const attrs = match[1] || "";
+            if (/type\\s*=\\s*["'](?:application\\/json|application\\/ld\\+json)["']/i.test(attrs)) continue;
+            const source = match[2].trim();
+            if (!source) continue;
+            new Function(source);
+            checked++;
+          }
+          if (!checked) throw new Error("No inline JavaScript blocks were checked.");
+          console.log("Syntax OK: " + checked + " inline script block(s).");
+          NODE
