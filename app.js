@@ -1945,10 +1945,12 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
   const pageId=String(connection.rows[0].page_id||"");
   if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
   try {
+    const after=String(req.query.after||"").slice(0,2048);
     const result=await metaGraph(pageId+"/conversations",{
       fields:"id,updated_time,participants",
       platform:"messenger",
       limit:25,
+      after:after||undefined,
       access_token:token
     });
     const conversations=Array.isArray(result.data)?result.data:[];
@@ -1984,6 +1986,7 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
       page:{id:pageId,name:String(connection.rows[0].page_name||"")},
       returnedConversations:conversations.length,
       hasMore:Boolean(result.paging?.next||result.paging?.cursors?.after),
+      nextCursor:String(result.paging?.cursors?.after||""),
       previews,
       mediaConversations:previews.filter(item=>item.mediaMessages>0).length,
       note:"Read-only preview. No messages were imported or changed."
@@ -2008,8 +2011,10 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
   const pageId=String(connection.rows[0].page_id||"");
   if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
   try {
+    const conversationCursor=String(req.body?.conversationCursor||"").slice(0,2048);
     const page=await metaGraph(pageId+"/conversations",{
-      fields:"id,updated_time,participants",platform:"messenger",limit:25,access_token:token
+      fields:"id,updated_time,participants",platform:"messenger",limit:25,
+      after:conversationCursor||undefined,access_token:token
     });
     const availableConversations=Array.isArray(page.data)?page.data:[];
     const requestedConversationId=String(req.body?.conversationId||"");
