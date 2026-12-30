@@ -1952,13 +1952,41 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
       access_token:token
     });
     const conversations=Array.isArray(result.data)?result.data:[];
-    const hasMore=Boolean(result.paging?.next||result.paging?.cursors?.after);
+    const previews=await Promise.all(conversations.map(async conversation=>{
+      const participants=Array.isArray(conversation.participants?.data)?conversation.participants.data:[];
+      const customer=participants.find(person=>String(person.id||"")!==pageId);
+      let mediaMessages=0,checkedMessages=0,historyCheckFailed=false;
+      try{
+        const history=await metaGraph(String(conversation.id)+"/messages",{
+          fields:"id,created_time,attachments",
+          limit:25,
+          access_token:token
+        });
+        const messages=Array.isArray(history.data)?history.data:[];
+        checkedMessages=messages.length;
+        mediaMessages=messages.filter(message=>
+          Array.isArray(message.attachments?.data)&&message.attachments.data.some(item=>
+            ["image","video","audio","file"].includes(String(item.type||""))
+          )
+        ).length;
+      }catch(historyErr){
+        historyCheckFailed=true;
+      }
+      return {
+        id:String(conversation.id||""),
+        customerName:String(customer?.name||("MESSENGER User ("+(customer?.id||"unknown")+")")),
+        updatedTime:conversation.updated_time||"",
+        checkedMessages,mediaMessages,historyCheckFailed
+      };
+    }));
     return res.json({
       ok:true,mode:"preview_only",
       page:{id:pageId,name:String(connection.rows[0].page_name||"")},
-      returnedConversations:conversations.length,hasMore,
-      nextCursorAvailable:Boolean(result.paging?.cursors?.after),
-      note:"No messages were imported or changed. This is a read-only first-page preview."
+      returnedConversations:conversations.length,
+      hasMore:Boolean(result.paging?.next||result.paging?.cursors?.after),
+      previews,
+      mediaConversations:previews.filter(item=>item.mediaMessages>0).length,
+      note:"Read-only preview. No messages were imported or changed."
     });
   } catch(err) {
     console.warn("Messenger history preview unavailable:",String(err.message||"Meta API error").slice(0,240));
@@ -1981,10 +2009,14 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
   if(!/^[0-9]{5,30}$/.test(pageId)) return res.status(500).json({error:"Connected Meta Page ID is invalid."});
   try {
     const page=await metaGraph(pageId+"/conversations",{
-      fields:"id,updated_time,participants",platform:"messenger",limit:1,access_token:token
+      fields:"id,updated_time,participants",platform:"messenger",limit:25,access_token:token
     });
-    const conversation=Array.isArray(page.data)?page.data[0]:null;
-    if(!conversation?.id) return res.status(404).json({error:"စမ်းသပ်သိမ်းရန် စကားဝိုင်း မတွေ့ပါ။"});
+    const availableConversations=Array.isArray(page.data)?page.data:[];
+    const requestedConversationId=String(req.body?.conversationId||"");
+    const conversation=requestedConversationId
+      ? availableConversations.find(item=>String(item.id)===requestedConversationId)
+      : availableConversations[0];
+    if(!conversation?.id) return res.status(404).json({error:"ရွေးထားသော စကားဝိုင်းကို Meta ၏ ပထမစာမျက်နှာတွင် မတွေ့ပါ။ Preview ကို ပြန်စစ်ပါ။"});
     const participants=Array.isArray(conversation.participants?.data)?conversation.participants.data:[];
     const customer=participants.find(person=>String(person.id||"")!==pageId);
     if(!customer?.id) return res.status(422).json({error:"Customer အချက်အလက်ကို Meta မှ မရရှိပါ။"});
