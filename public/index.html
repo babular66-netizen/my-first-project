@@ -1036,7 +1036,7 @@ async function previewMessengerHistory(afterCursor=""){
   const d=await r.json();if(!r.ok)throw Error(d.error||"Meta စကားပြောဟောင်းစာရင်းကို မစစ်နိုင်ပါ။");
   const rows=(d.previews||[]).map(item=>{
    const status=item.historyCheckFailed?"စာစစ်မရ":item.mediaMessages>0?("Media "+item.mediaMessages+" ခု တွေ့သည်"):"Media မတွေ့";
-   const button=item.mediaMessages>0&&!item.historyCheckFailed?'<button class="primary" style="margin-top:8px" data-conversation-id="'+escapeHtml(item.id)+'" data-cursor="'+escapeHtml(afterCursor)+'" onclick="importMessengerHistoryTest(this.dataset.conversationId,this.dataset.cursor)">ဒီစကားဝိုင်းကို Staging တွင် စမ်းသိမ်းမည်</button>':"";
+   const button=!item.historyCheckFailed?'<button class="primary" style="margin-top:8px" data-conversation-id="'+escapeHtml(item.id)+'" data-cursor="'+escapeHtml(afterCursor)+'" onclick="importMessengerHistoryTest(this.dataset.conversationId,this.dataset.cursor)">ဒီစကားဝိုင်းကို Staging တွင် စမ်းသိမ်းမည်</button>':"";
    return '<div class="settingrow" style="display:block"><b>'+escapeHtml(item.customerName)+'</b><small>'+escapeHtml(status)+' · စစ်ထားသောစာ '+item.checkedMessages+' ခု</small>'+button+'</div>';
   }).join("");
   const nextButton=d.hasMore&&d.nextCursor?'<button class="primary" style="width:100%;margin-top:12px" data-cursor="'+escapeHtml(d.nextCursor)+'" onclick="previewMessengerHistory(this.dataset.cursor)">နောက်စာမျက်နှာကို ဆက်စစ်မည် →</button>':"";
