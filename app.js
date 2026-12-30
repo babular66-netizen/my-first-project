@@ -2010,7 +2010,10 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
          user_name=CASE WHEN conversations.user_name LIKE 'MESSENGER User (%' THEN EXCLUDED.user_name ELSE conversations.user_name END`,
       [conversationId,String(customer.id),userName,"",latest?.time||new Date(conversation.updated_time||Date.now())]
     );
-    let imported=0;
+    let imported=0,mediaMessages=0,mediaUrlsSaved=0,mediaUrlsMissing=0,mediaFilesArchived=0,mediaArchiveFailed=0;
+    let archivedBytes=0;
+    const MAX_MEDIA_FILE_BYTES=12*1024*1024;
+    const MAX_IMPORT_MEDIA_BYTES=32*1024*1024;
     for(const item of sorted){
       const message=item.message;
       const direction=String(message.from?.id||"")===pageId?"outgoing":"incoming";
@@ -2020,15 +2023,65 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
       const messageText=String(message.message||"").trim()||(attachmentLabel?("["+attachmentLabel+"]"):"");
       if(!messageText) continue;
       const mediaType=["image","video","audio","file"].includes(attachmentType)?attachmentType:"";
+      const attachment=attachments[0]||{};
+      const mediaUrl=normalizeMetaMediaUrl(
+        attachment.payload?.url || attachment.url || attachment.file_url ||
+        attachment.image_data?.url || attachment.video_data?.url || attachment.audio_data?.url || ""
+      );
+      const mediaMime=String(
+        attachment.mime_type || attachment.payload?.mime_type ||
+        attachment.image_data?.mime_type || attachment.video_data?.mime_type ||
+        attachment.audio_data?.mime_type || ""
+      );
+      const mediaName=String(attachment.name || attachment.file_name || attachment.title || attachment.payload?.name || "");
+      const mediaSize=Number(attachment.size || attachment.file_size || attachment.payload?.size || 0);
+      if(mediaType){mediaMessages++;if(mediaUrl)mediaUrlsSaved++;else mediaUrlsMissing++;}
       const result=await pool.query(
         `INSERT INTO messages
-          (conversation_id,direction,text,created_at,media_type,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
-         VALUES ($1,$2,$3,$4,$5,NULL,'Meta History Import',$6,$7,$8)
-         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
+          (conversation_id,direction,text,created_at,media_type,media_url,media_name,media_mime,media_size,actor_user_id,actor_name,platform_message_id,delivery_status,dedupe_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL,'Meta History Import',$10,$11,$12)
+         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO UPDATE SET
+           media_type=COALESCE(NULLIF(EXCLUDED.media_type,''),messages.media_type),
+           media_url=COALESCE(NULLIF(EXCLUDED.media_url,''),messages.media_url),
+           media_name=COALESCE(NULLIF(EXCLUDED.media_name,''),messages.media_name),
+           media_mime=COALESCE(NULLIF(EXCLUDED.media_mime,''),messages.media_mime),
+           media_size=GREATEST(messages.media_size,EXCLUDED.media_size)
          RETURNING id`,
-        [conversationId,direction,messageText,item.time.toISOString(),mediaType,String(message.id),direction==="outgoing"?"sent":"received","meta-history:"+String(message.id)]
+        [conversationId,direction,messageText,item.time.toISOString(),mediaType,mediaUrl,mediaName,mediaMime,mediaSize,String(message.id),direction==="outgoing"?"sent":"received","meta-history:"+String(message.id)]
       );
       if(result.rowCount) imported++;
+      const savedMessageId=Number(result.rows[0]?.id||0);
+      // Archive Meta CDN media into the Staging database so expiring CDN URLs do not break playback.
+      // Keep the test import bounded to protect the free database from unexpectedly large videos.
+      if(savedMessageId&&mediaUrl&&mediaType&&archivedBytes<MAX_IMPORT_MEDIA_BYTES){
+        try{
+          const mediaResponse=await fetchMetaMedia(mediaUrl);
+          const contentLength=Number(mediaResponse.headers.get("content-length")||0);
+          if(!mediaResponse.ok||!mediaResponse.body||contentLength>MAX_MEDIA_FILE_BYTES||archivedBytes+contentLength>MAX_IMPORT_MEDIA_BYTES){
+            mediaArchiveFailed++;
+          }else{
+            const mediaBuffer=Buffer.from(await mediaResponse.arrayBuffer());
+            const responseMime=String(mediaResponse.headers.get("content-type")||mediaMime||"application/octet-stream").split(";")[0].trim().toLowerCase();
+            if(mediaBuffer.length>0&&mediaBuffer.length<=MAX_MEDIA_FILE_BYTES&&archivedBytes+mediaBuffer.length<=MAX_IMPORT_MEDIA_BYTES){
+              const storedMime=safeMimeType(responseMime);
+              const storedName=mediaName||((mediaType==="video"?"video":mediaType==="audio"?"audio":mediaType==="image"?"image":"file")+"-"+String(message.id));
+              await pool.query(
+                `INSERT INTO message_media_blobs (message_id,file_name,mime_type,file_size,file_data)
+                 VALUES ($1,$2,$3,$4,$5)
+                 ON CONFLICT (message_id) DO UPDATE SET file_name=EXCLUDED.file_name,mime_type=EXCLUDED.mime_type,file_size=EXCLUDED.file_size,file_data=EXCLUDED.file_data`,
+                [savedMessageId,storedName,storedMime,mediaBuffer.length,mediaBuffer]
+              );
+              await pool.query("UPDATE messages SET media_url=$2,media_mime=$3,media_name=COALESCE(NULLIF(media_name,''),$4),media_size=$5 WHERE id=$1",
+                [savedMessageId,"/api/media/"+savedMessageId,storedMime,storedName,mediaBuffer.length]);
+              archivedBytes+=mediaBuffer.length;
+              mediaFilesArchived++;
+            }else mediaArchiveFailed++;
+          }
+        }catch(mediaErr){
+          mediaArchiveFailed++;
+          console.warn("Staging Meta media archive failed:",String(mediaErr.message||"download error").slice(0,180));
+        }
+      }
     }
     if(latest){
       await pool.query(
@@ -2046,6 +2099,7 @@ app.post("/api/admin/meta/history/import-first-test",checkPin,requireOwner,async
     return res.json({
       ok:true,stagingOnly:true,pageName:String(connection.rows[0].page_name||""),customerName:userName,
       importedMessages:imported,fetchedMessages:sourceMessages.length,
+      mediaMessages,mediaUrlsSaved,mediaUrlsMissing,mediaFilesArchived,mediaArchiveFailed,
       hasMoreMessages:Boolean(history.paging?.next||history.paging?.cursors?.after),
       note:"Imported into Staging only. No AI, push notification, or outbound message was triggered."
     });
