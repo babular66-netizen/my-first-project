@@ -1026,28 +1026,31 @@ async function openMetaPageConnection(){
   el("metaPageConnectionStatus").textContent=st.connected?("ချိတ်ဆက်ထားသည် — "+st.page.page_name):st.legacyTokenFallback?"လက်ရှိ Token ဖြင့် လုပ်ဆောင်နေသည်":"မချိတ်ဆက်ရသေးပါ";
  }catch(e){body.innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
 }
-async function previewMessengerHistory(){
+async function previewMessengerHistory(afterCursor=""){
  if(currentUser?.role!=="owner"){alert("ဒီလုပ်ဆောင်ချက်ကို Main Admin သာ အသုံးပြုနိုင်ပါတယ်။");return}
  const results=el("metaHistoryPreviewResults");
  if(results)results.innerHTML='<div class="empty">Meta စကားဝိုင်းများကို စစ်ဆေးနေသည်...</div>';
  try{
-  const r=await fetch(apiUrl("/api/admin/meta/history/preview"),{headers:{"x-app-pin":PIN}});
+  const query=afterCursor?"?after="+encodeURIComponent(afterCursor):"";
+  const r=await fetch(apiUrl("/api/admin/meta/history/preview"+query),{headers:{"x-app-pin":PIN}});
   const d=await r.json();if(!r.ok)throw Error(d.error||"Meta စကားပြောဟောင်းစာရင်းကို မစစ်နိုင်ပါ။");
   const rows=(d.previews||[]).map(item=>{
    const status=item.historyCheckFailed?"စာစစ်မရ":item.mediaMessages>0?("Media "+item.mediaMessages+" ခု တွေ့သည်"):"Media မတွေ့";
-   const button=item.mediaMessages>0&&!item.historyCheckFailed?'<button class="primary" style="margin-top:8px" data-conversation-id="'+escapeHtml(item.id)+'" onclick="importMessengerHistoryTest(this.dataset.conversationId)">ဒီစကားဝိုင်းကို Staging တွင် စမ်းသိမ်းမည်</button>':"";
+   const button=item.mediaMessages>0&&!item.historyCheckFailed?'<button class="primary" style="margin-top:8px" data-conversation-id="'+escapeHtml(item.id)+'" data-cursor="'+escapeHtml(afterCursor)+'" onclick="importMessengerHistoryTest(this.dataset.conversationId,this.dataset.cursor)">ဒီစကားဝိုင်းကို Staging တွင် စမ်းသိမ်းမည်</button>':"";
    return '<div class="settingrow" style="display:block"><b>'+escapeHtml(item.customerName)+'</b><small>'+escapeHtml(status)+' · စစ်ထားသောစာ '+item.checkedMessages+' ခု</small>'+button+'</div>';
   }).join("");
-  if(results)results.innerHTML='<div class="status">စကားဝိုင်း '+d.returnedConversations+' ခု · Media ပါသောစကားဝိုင်း '+(d.mediaConversations||0)+' ခု · နောက်ထပ်စာမျက်နှာ '+(d.hasMore?"ရှိ":"မရှိ")+'</div>'+(rows||'<div class="empty">စကားဝိုင်း မတွေ့ပါ။</div>');
-  alert(["Preview ပြီးပါပြီ။","Meta Page: "+d.page.name,"စစ်ဆေးသော စကားဝိုင်း: "+d.returnedConversations+" ခု","Media ပါသော စကားဝိုင်း: "+(d.mediaConversations||0)+" ခု","Customer စာများကို မသိမ်းရသေးပါ။"].join(String.fromCharCode(10)));
+  const nextButton=d.hasMore&&d.nextCursor?'<button class="primary" style="width:100%;margin-top:12px" data-cursor="'+escapeHtml(d.nextCursor)+'" onclick="previewMessengerHistory(this.dataset.cursor)">နောက်စာမျက်နှာကို ဆက်စစ်မည် →</button>':"";
+  if(results)results.innerHTML='<div class="status">ဒီစာမျက်နှာတွင် စကားဝိုင်း '+d.returnedConversations+' ခု · Media ပါသောစကားဝိုင်း '+(d.mediaConversations||0)+' ခု · '+(d.hasMore?"နောက်ထပ်စာမျက်နှာ ရှိသည်":"နောက်ထပ်စာမျက်နှာ မရှိတော့ပါ")+'</div>'+(rows||'<div class="empty">စကားဝိုင်း မတွေ့ပါ။</div>')+nextButton;
+  alert(["Preview ပြီးပါပြီ။","Meta Page: "+d.page.name,"ဒီစာမျက်နှာတွင် စစ်ဆေးသော စကားဝိုင်း: "+d.returnedConversations+" ခု","Media ပါသော စကားဝိုင်း: "+(d.mediaConversations||0)+" ခု","Customer စာများကို မသိမ်းရသေးပါ။"].join(String.fromCharCode(10)));
  }catch(e){if(results)results.innerHTML="";alert(e.message)}
 }
 async function importFirstMessengerHistoryTest(){return importMessengerHistoryTest("")}
-async function importMessengerHistoryTest(conversationId){
+async function importMessengerHistoryTest(conversationId,conversationCursor=""){
  if(currentUser?.role!=="owner"){alert("ဒီလုပ်ဆောင်ချက်ကို Main Admin သာ အသုံးပြုနိုင်ပါတယ်။");return}
  if(!confirm("ရွေးထားသော စကားဝိုင်းကို Staging Database ထဲတွင် စာ ၁၀၀ ခုအထိ စမ်းသိမ်းမည်။ Production ကို မထိပါ။ Customer ထံ စာမပို့ပါ။ ဆက်လုပ်မလား။"))return;
  try{
-  const r=await fetch(apiUrl("/api/admin/meta/history/import-first-test"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify(conversationId?{conversationId}:{})});
+  const body={};if(conversationId)body.conversationId=conversationId;if(conversationCursor)body.conversationCursor=conversationCursor;
+  const r=await fetch(apiUrl("/api/admin/meta/history/import-first-test"),{method:"POST",headers:{"Content-Type":"application/json","x-app-pin":PIN},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(d.error||"စမ်းသိမ်းမရပါ။");
   alert(["Staging စမ်းသိမ်းပြီးပါပြီ။","Customer: "+d.customerName,"ရရှိသောစာ: "+d.fetchedMessages+" ခု","အသစ်သိမ်းသောစာ: "+d.importedMessages+" ခု","Media ပါသောစာ: "+(d.mediaMessages||0)+" ခု","ဖွင့်ရန် URL ရရှိသော Media: "+(d.mediaUrlsSaved||0)+" ခု","URL မရသော Media: "+(d.mediaUrlsMissing||0)+" ခု","Database ထဲ ဖိုင်အပြည့်သိမ်းပြီး: "+(d.mediaFilesArchived||0)+" ခု","ဖိုင်သိမ်းမအောင်မြင်: "+(d.mediaArchiveFailed||0)+" ခု","နောက်ထပ်စာရှိ/မရှိ: "+(d.hasMoreMessages?"ရှိသည်":"မရှိပါ"),"AI / Push / Customer ထံ စာပို့ခြင်း မလုပ်ထားပါ။"].join(String.fromCharCode(10)));
