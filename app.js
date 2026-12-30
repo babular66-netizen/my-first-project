@@ -1985,8 +1985,8 @@ app.get("/api/admin/meta/history/preview",checkPin,requireOwner,asyncRoute(async
       ok:true,mode:"preview_only",
       page:{id:pageId,name:String(connection.rows[0].page_name||"")},
       returnedConversations:conversations.length,
-      hasMore:Boolean(result.paging?.next||result.paging?.cursors?.after),
-      nextCursor:String(result.paging?.cursors?.after||""),
+      hasMore:Boolean(result.paging?.next),
+      nextCursor:result.paging?.next?String(result.paging?.cursors?.after||""):"",
       previews,
       mediaConversations:previews.filter(item=>item.mediaMessages>0).length,
       note:"Read-only preview. No messages were imported or changed."
