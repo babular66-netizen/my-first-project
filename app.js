@@ -818,6 +818,11 @@ async function getMessengerAIReply(senderId, messageText, platform = "messenger"
     return "MRM မှာ စနစ်က သတ်မှတ်ပေးတဲ့ ကြော်ငြာဗီဒီယိုကို Like လုပ်ပေးရတာပါ။ ဗီဒီယိုကို အဆုံးထိကြည့်ဖို့၊ Screenshot ပို့ဖို့ မလိုပါဘူး။ အရင်ဆုံး ၂ ရက် အခမဲ့ လေ့ကျင့်ပြီး လုပ်ပုံလုပ်နည်းကို စမ်းကြည့်နိုင်ပါတယ်။";
   }
 
+  const asksTrialDetails = /(အစမ်း|လေ့ကျင့်ကာလ|အလုပ်သင်).*(၂ရက်|နှစ်ရက်|ဘာလုပ်|ဘယ်လိုလုပ်)|(၂ရက်|နှစ်ရက်).*(အစမ်း|လေ့ကျင့်|ဘာလုပ်|ဘယ်လိုလုပ်)/i.test(normalizedQuestion);
+  if (asksTrialDetails) {
+    return "အစမ်းကာလ ၂ ရက်အတွင်း အခမဲ့ လေ့ကျင့်နိုင်ပါတယ်။ စနစ်က သတ်မှတ်ပေးတဲ့ ကြော်ငြာဗီဒီယိုကို Like လုပ်ရပြီး တစ်နေ့ ၆ ခု၊ တစ်ခုလျှင် ၁၅၀ ကျပ် ရရှိပါတယ်။ လုပ်ပြီးတဲ့ Task အတွက်သာ ရရှိပြီး Video အဆုံးထိကြည့်ဖို့၊ Screenshot ပို့ဖို့ မလိုပါဘူး။";
+  }
+
   const depositLevelMatch = normalizedQuestion.match(/m([1-4])/);
   const asksLevelDeposit = depositLevelMatch
     && /(ဝင်ဖို့|ဝင်ရ|သွင်း|အပ်ငွေ|deposit|ကြေး|ဘယ်လောက်)/i.test(normalizedQuestion)
